@@ -16,6 +16,7 @@ public final class ScriptScheduler {
     private final AtomicInteger nextHandle = new AtomicInteger(1);
     private final List<Job> jobs = new ArrayList<>();
     private final List<Job> pending = new ArrayList<>();
+    private final java.util.Queue<Runnable> crossThread = new java.util.concurrent.ConcurrentLinkedQueue<>();
     private long tick;
     private boolean ticking;
 
@@ -60,6 +61,7 @@ public final class ScriptScheduler {
     public void cancelAll() {
         jobs.clear();
         pending.clear();
+        crossThread.clear();
     }
 
     private int schedule(Job job) {
@@ -67,8 +69,22 @@ public final class ScriptScheduler {
         return job.handle;
     }
 
+    public void submit(Runnable task) {
+        crossThread.add(task);
+    }
+
     public void tick() {
         tick++;
+        Runnable queued;
+        while ((queued = crossThread.poll()) != null) {
+            try {
+                queued.run();
+            } catch (ScriptAbort abort) {
+                throw abort;
+            } catch (Throwable e) {
+                log.warn("Error in a deferred script event", e);
+            }
+        }
         ticking = true;
         try {
             Iterator<Job> iterator = jobs.iterator();

@@ -14,11 +14,20 @@ addons-folder: addons
 # Send the addon resource packs to players on join.
 serve-resource-packs: true
 
+# When a texture exists in both an addon and your own resource_packs folder,
+# decide which one the client keeps. true means your own packs win.
+server-packs-win-conflicts: true
+
 # Add addon items and blocks to the creative menu.
 # Only turn this off for a very large pack (thousands of items):
 # PowerNukkitX rescans the whole menu on every addition, which makes startup
 # much slower. Content stays obtainable with /give and craftable either way.
 creative-menu: true
+
+# Hard cap on how many addon entries reach the creative menu.
+# 0 means no cap, which is the default: every addon item and block shows up.
+# Raise it off zero only if a very large pack turns out to overload a client.
+creative-menu-limit: 0
 
 register-items: true
 register-blocks: true
@@ -32,9 +41,9 @@ register-entity-ai: true
 # Scripts run on the main thread, like on Bedrock.
 run-scripts: true
 
-# Forward components PowerNukkitX does not model yet straight to the client
-# (client side rendering only). Set to false if an addon breaks the client
-# on join.
+# Forward item components PowerNukkitX does not model yet straight to the
+# client. Block definitions always ship a fixed set of client facing
+# components, because anything else can close the client on join.
 passthrough-unknown-components: true
 
 # Automatically face blocks that declare the minecraft:placement_direction

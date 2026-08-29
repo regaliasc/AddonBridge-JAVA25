@@ -3,13 +3,16 @@ package fr.linesia.addonbridge.pack;
 import fr.linesia.addonbridge.Log;
 import fr.linesia.addonbridge.json.Json;
 import org.powernukkitx.Server;
+import org.powernukkitx.resourcepacks.ResourcePack;
 import org.powernukkitx.resourcepacks.ResourcePackManager;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -18,10 +21,12 @@ public final class ResourcePackPublisher {
 
     private final Path outputDir;
     private final Log log;
+    private final boolean serverPacksWin;
 
-    public ResourcePackPublisher(Path outputDir, Log log) {
+    public ResourcePackPublisher(Path outputDir, Log log, boolean serverPacksWin) {
         this.outputDir = outputDir;
         this.log = log;
+        this.serverPacksWin = serverPacksWin;
     }
 
     public int publish(List<AddonPack> packs) throws IOException {
@@ -65,7 +70,39 @@ public final class ResourcePackPublisher {
         ResourcePackManager manager = Server.getInstance().getResourcePackManager();
         manager.registerPackLoader(loader);
         manager.reloadPacks();
+        order(manager, loader);
         return loader.size();
+    }
+
+    @SuppressWarnings("unchecked")
+    private void order(ResourcePackManager manager, AddonPackLoader loader) {
+        try {
+            java.lang.reflect.Field field = ResourcePackManager.class.getDeclaredField("resourcePacks");
+            field.setAccessible(true);
+            Set<ResourcePack> current = (Set<ResourcePack>) field.get(manager);
+            Set<ResourcePack> mine = new LinkedHashSet<>(loader.loadPacks());
+            List<ResourcePack> others = new ArrayList<>();
+            for (ResourcePack pack : current) {
+                if (!mine.contains(pack)) {
+                    others.add(pack);
+                }
+            }
+            Set<ResourcePack> ordered = new LinkedHashSet<>();
+            if (serverPacksWin) {
+                ordered.addAll(mine);
+                ordered.addAll(others);
+            } else {
+                ordered.addAll(others);
+                ordered.addAll(mine);
+            }
+            current.clear();
+            current.addAll(ordered);
+            log.detail("  resource pack order: " + (serverPacksWin
+                    ? "addons first, your own packs win conflicts"
+                    : "addons last, addon packs win conflicts"));
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            log.detail("Resource pack order left untouched: " + e.getClass().getSimpleName());
+        }
     }
 
     private Path zipOf(AddonPack pack) throws IOException {

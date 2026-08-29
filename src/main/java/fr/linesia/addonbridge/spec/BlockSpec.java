@@ -29,6 +29,22 @@ public final class BlockSpec {
     private static final String TAG_PREFIX = "tag:";
     private static final double UNBREAKABLE_HARDNESS = 1_000_000.0;
 
+    private static final Set<String> CLIENT_FACING = Set.of(
+            "minecraft:geometry",
+            "minecraft:material_instances",
+            "minecraft:collision_box",
+            "minecraft:selection_box",
+            "minecraft:transformation",
+            "minecraft:unit_cube",
+            "minecraft:display_name",
+            "minecraft:friction",
+            "minecraft:light_emission",
+            "minecraft:light_dampening",
+            "minecraft:map_color",
+            "minecraft:destructible_by_mining",
+            "minecraft:destructible_by_explosion",
+            "minecraft:crafting_table");
+
     private static final Set<String> BUILDER_HANDLED = Set.of(
             "minecraft:display_name",
             "minecraft:friction",
@@ -339,7 +355,7 @@ public final class BlockSpec {
             if (key.startsWith(TAG_PREFIX) || BUILDER_HANDLED.contains(key)) {
                 continue;
             }
-            if (!options.passthroughComponents() && !isCore(key)) {
+            if (!CLIENT_FACING.contains(key)) {
                 continue;
             }
             safe(key, () -> BlockComponents.write(key, entry.getValue(), target));
@@ -378,6 +394,9 @@ public final class BlockSpec {
                     tags.add(key.substring(TAG_PREFIX.length()));
                     continue;
                 }
+                if (!CLIENT_FACING.contains(key)) {
+                    continue;
+                }
                 safe("permutation:" + key, () -> BlockComponents.write(key, entry.getValue(), target));
             }
             CompoundTag entry = new CompoundTag()
@@ -395,16 +414,6 @@ public final class BlockSpec {
         if (list.size() > 0) {
             nbt.putList("permutations", list);
         }
-    }
-
-    private static boolean isCore(String key) {
-        return switch (key) {
-            case "minecraft:geometry", "minecraft:material_instances",
-                 "minecraft:collision_box", "minecraft:selection_box",
-                 "minecraft:transformation", "minecraft:unit_cube",
-                 "minecraft:crafting_table", "minecraft:flammable" -> true;
-            default -> false;
-        };
     }
 
     private void safe(String component, Runnable action) {

@@ -19,6 +19,7 @@ public final class ClassFactory {
     private static final String ITEM_BASE = PACKAGE + "/AddonItem";
     private static final String BLOCK_BASE = PACKAGE + "/AddonBlock";
     private static final String ENTITY_BASE = PACKAGE + "/AddonEntity";
+    private static final String PROJECTILE_BASE = PACKAGE + "/AddonProjectile";
     private static final String REGISTRY = PACKAGE + "/AddonRegistry";
     private static final String BLOCK_PROPERTIES = "org/powernukkitx/block/BlockProperties";
     private static final String ENTITY_DEFINITION = "org/powernukkitx/entity/custom/CustomEntityDefinition";
@@ -83,8 +84,14 @@ public final class ClassFactory {
 
     @SuppressWarnings("unchecked")
     public Class<? extends Entity> entityClass(String identifier) throws IllegalAccessException {
-        String name = uniqueName("Entity", identifier);
-        ClassWriter writer = newWriter(name, ENTITY_BASE);
+        return entityClass(identifier, false);
+    }
+
+    @SuppressWarnings("unchecked")
+    public Class<? extends Entity> entityClass(String identifier, boolean projectile) throws IllegalAccessException {
+        String base = projectile ? PROJECTILE_BASE : ENTITY_BASE;
+        String name = uniqueName(projectile ? "Projectile" : "Entity", identifier);
+        ClassWriter writer = newWriter(name, base);
         writer.visitField(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC | Opcodes.ACC_FINAL,
                 "DEF", "L" + ENTITY_DEFINITION + ";", null, null).visitEnd();
 
@@ -104,7 +111,7 @@ public final class ClassFactory {
         constructor.visitVarInsn(Opcodes.ALOAD, 0);
         constructor.visitVarInsn(Opcodes.ALOAD, 1);
         constructor.visitVarInsn(Opcodes.ALOAD, 2);
-        constructor.visitMethodInsn(Opcodes.INVOKESPECIAL, ENTITY_BASE, "<init>",
+        constructor.visitMethodInsn(Opcodes.INVOKESPECIAL, base, "<init>",
                 "(Lorg/powernukkitx/level/format/IChunk;Lorg/powernukkitx/nbt/tag/CompoundTag;)V", false);
         constructor.visitInsn(Opcodes.RETURN);
         constructor.visitMaxs(3, 3);

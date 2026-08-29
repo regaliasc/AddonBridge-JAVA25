@@ -19,7 +19,10 @@ import org.powernukkitx.entity.ai.executor.FleeFromTargetExecutor;
 import org.powernukkitx.entity.ai.executor.FlatRandomRoamExecutor;
 import org.powernukkitx.entity.ai.executor.LookAtTargetExecutor;
 import org.powernukkitx.entity.ai.executor.MeleeAttackExecutor;
+import org.powernukkitx.entity.ai.executor.DoNothingExecutor;
+import org.powernukkitx.entity.ai.executor.EatGrassExecutor;
 import org.powernukkitx.entity.ai.executor.MoveToTargetExecutor;
+import org.powernukkitx.entity.ai.executor.SpaceRandomRoamExecutor;
 import org.powernukkitx.entity.ai.memory.CoreMemoryTypes;
 import org.powernukkitx.entity.ai.route.finder.impl.SimpleFlatAStarRouteFinder;
 import org.powernukkitx.entity.ai.route.posevaluator.WalkingPosEvaluator;
@@ -79,7 +82,8 @@ public final class BehaviorMapper {
                 }
                 case "hurt_by_target" -> needsAttackSensor = true;
                 case "nearest_attackable_target" -> needsTargetSensor = true;
-                case "random_stroll", "random_swim", "move_to_land", "move_to_water", "run_around_like_crazy" -> {
+                case "random_stroll", "move_to_land", "move_to_water", "run_around_like_crazy",
+                     "random_breach", "move_towards_target", "stroll_towards_village" -> {
                     Integer range = Json.integer(options, "xz_dist");
                     Integer interval = Json.integer(options, "interval");
                     behaviors.add(new Behavior(
@@ -87,6 +91,41 @@ public final class BehaviorMapper {
                                     interval == null ? 100 : Math.max(20, interval), false, -1, true, 10),
                             entityRef -> true, priority, 1));
                 }
+                case "random_swim", "random_fly", "random_hover" -> {
+                    Integer xz = Json.integer(options, "xz_dist");
+                    Integer y = Json.integer(options, "y_dist");
+                    Integer interval = Json.integer(options, "interval");
+                    behaviors.add(new Behavior(
+                            new SpaceRandomRoamExecutor(localSpeed,
+                                    xz == null ? 10 : Math.max(4, xz),
+                                    y == null ? 7 : Math.max(2, y),
+                                    interval == null ? 100 : Math.max(20, interval)),
+                            entityRef -> true, priority, 1));
+                }
+                case "float", "float_wander" -> behaviors.add(new Behavior(
+                        new SpaceRandomRoamExecutor(localSpeed, 8, 4, 100),
+                        entityRef -> true, Math.max(1, priority - 2), 1));
+                case "eat_block", "eat_carried_item", "eat_mob" -> behaviors.add(new Behavior(
+                        new EatGrassExecutor(40), new ProbabilityEvaluator(1, 200), priority, 1));
+                case "stay_while_sitting", "sit", "do_nothing", "hide", "sleep",
+                     "lay_egg", "lay_down", "play_dead" -> behaviors.add(new Behavior(
+                        new DoNothingExecutor(), new ProbabilityEvaluator(1, 400), priority, 1));
+                case "avoid_mob_type", "avoid_block" -> {
+                    behaviors.add(new Behavior(
+                            new FleeFromTargetExecutor(CoreMemoryTypes.NEAREST_PLAYER, localSpeed),
+                            new MemoryCheckNotEmptyEvaluator(CoreMemoryTypes.NEAREST_PLAYER), priority, 1));
+                    needsPlayerSensor = true;
+                }
+                case "ranged_attack", "charge_attack", "squid_dive", "dragonstrafeplayer" -> {
+                    behaviors.add(new Behavior(
+                            new MoveToTargetExecutor(CoreMemoryTypes.NEAREST_SUITABLE_ATTACK_TARGET,
+                                    localSpeed, true, 16f, 4f),
+                            new MemoryCheckNotEmptyEvaluator(CoreMemoryTypes.NEAREST_SUITABLE_ATTACK_TARGET),
+                            priority, 1));
+                    needsTargetSensor = true;
+                }
+                case "owner_hurt_by_target", "owner_hurt_target", "defend_village_target",
+                     "defend_trusted_target" -> needsAttackSensor = true;
                 case "panic" -> {
                     behaviors.add(new Behavior(
                             new FleeFromTargetExecutor(CoreMemoryTypes.NEAREST_PLAYER, localSpeed),

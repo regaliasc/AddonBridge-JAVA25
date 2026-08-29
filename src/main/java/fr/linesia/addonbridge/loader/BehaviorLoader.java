@@ -32,6 +32,8 @@ public final class BehaviorLoader {
     private final LoadReport report;
     private final LoadOptions options;
     private final EnumStates enums;
+    private int creativeBudget;
+    private int creativeSkipped;
 
     public BehaviorLoader(Plugin plugin, ClassFactory classes, Log log, LoadReport report, LoadOptions options) {
         this.plugin = plugin;
@@ -40,6 +42,24 @@ public final class BehaviorLoader {
         this.report = report;
         this.options = options;
         this.enums = new EnumStates(classes);
+        this.creativeBudget = options.creativeMenuLimit() <= 0
+                ? Integer.MAX_VALUE : options.creativeMenuLimit();
+    }
+
+    public int creativeSkipped() {
+        return creativeSkipped;
+    }
+
+    private LoadOptions creativeAware() {
+        if (!options.creativeMenu()) {
+            return options;
+        }
+        if (creativeBudget > 0) {
+            creativeBudget--;
+            return options;
+        }
+        creativeSkipped++;
+        return options.withoutCreativeMenu();
     }
 
     public void loadItems(AddonPack pack) {
@@ -48,7 +68,7 @@ public final class BehaviorLoader {
             if (root == null) {
                 continue;
             }
-            ItemSpec spec = ItemSpec.parse(pack.source(), root, options);
+            ItemSpec spec = ItemSpec.parse(pack.source(), root, creativeAware());
             if (spec == null) {
                 continue;
             }
@@ -79,7 +99,7 @@ public final class BehaviorLoader {
             if (root == null) {
                 continue;
             }
-            BlockSpec spec = BlockSpec.parse(pack.source(), root, options, enums);
+            BlockSpec spec = BlockSpec.parse(pack.source(), root, creativeAware(), enums);
             if (spec == null) {
                 continue;
             }
@@ -120,7 +140,7 @@ public final class BehaviorLoader {
             }
             try {
                 AddonRegistry.putEntity(spec);
-                Class<? extends Entity> generated = classes.entityClass(spec.identifier());
+                Class<? extends Entity> generated = classes.entityClass(spec.identifier(), spec.isProjectile());
                 Registries.ENTITY.registerCustomEntity(plugin, generated);
                 report.addEntity();
                 report.warnAll(spec.warnings());

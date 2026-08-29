@@ -72,10 +72,10 @@ public class AddonBridge extends PluginBase {
                 + (report.failures() > 0 ? " (" + report.failures() + " failures)" : "") + ".");
         if (config.getBoolean("creative-menu", true) && report.items() + report.blocks() > 3000) {
             log.info("Hint: " + (report.items() + report.blocks())
-                    + " creative menu entries slow startup down a lot "
-                    + "(PowerNukkitX rescans the whole menu on every addition). "
-                    + "Set creative-menu: false for a fast startup, content stays "
-                    + "obtainable with /give and craftable.");
+                    + " registered entries. PowerNukkitX rescans the whole creative menu on "
+                    + "every addition, so startup stays slow even with the cap. Set "
+                    + "creative-menu: false for a fast startup, content stays obtainable "
+                    + "with /give and craftable.");
         }
         for (String warning : report.warnings()) {
             log.detail("  " + warning);
@@ -124,6 +124,7 @@ public class AddonBridge extends PluginBase {
                 config.getBoolean("passthrough-unknown-components", true),
                 config.getBoolean("apply-placement-traits", true),
                 creativeMenu,
+                config.getInt("creative-menu-limit", 0),
                 config.getBoolean("register-loot-tables", true),
                 config.getBoolean("register-entity-ai", true));
         ClassFactory classes = new ClassFactory();
@@ -179,6 +180,14 @@ public class AddonBridge extends PluginBase {
         if (withGroups) {
             catalog.commit();
         }
+        if (behaviors.creativeSkipped() > 0) {
+            log.warn("Creative menu capped at " + config.getInt("creative-menu-limit", 0)
+                    + " addon entries, " + behaviors.creativeSkipped() + " more were left out. "
+                    + "A Bedrock client can crash on join when the creative content packet gets "
+                    + "too large. Raise or disable the cap with creative-menu-limit if you know "
+                    + "your clients cope. Skipped content stays placeable, craftable and "
+                    + "obtainable with /give.");
+        }
     }
 
     private void publishResourcePacks(Config config, Path outputDir) {
@@ -186,7 +195,8 @@ public class AddonBridge extends PluginBase {
             return;
         }
         try {
-            report.setResourcePacks(new ResourcePackPublisher(outputDir, log).publish(packs));
+            report.setResourcePacks(new ResourcePackPublisher(outputDir, log,
+                    config.getBoolean("server-packs-win-conflicts", true)).publish(packs));
         } catch (Exception e) {
             log.error("Could not publish resource packs", e);
         }

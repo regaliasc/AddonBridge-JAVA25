@@ -109,6 +109,10 @@ public class JsEntity extends JsObject {
             });
         });
 
+        call("triggerEvent", arguments -> {
+            String name = Js.string(Js.arg(arguments, 0), null);
+            return fr.linesia.addonbridge.runtime.EntityEvents.trigger(entity, name);
+        });
         call("getComponent", arguments -> JsComponents.entity(entity, Js.string(Js.arg(arguments, 0), "")));
         call("hasComponent", arguments ->
                 JsComponents.entity(entity, Js.string(Js.arg(arguments, 0), "")) != null);

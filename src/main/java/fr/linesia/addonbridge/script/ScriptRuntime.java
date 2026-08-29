@@ -49,7 +49,7 @@ public final class ScriptRuntime implements AutoCloseable {
         this.plugin = plugin;
         this.log = log;
         this.scheduler = new ScriptScheduler(log);
-        this.events = new ScriptEvents(log);
+        this.events = new ScriptEvents(log, this.scheduler);
         this.components = new CustomComponents(log);
     }
 
@@ -263,8 +263,13 @@ public final class ScriptRuntime implements AutoCloseable {
     }
 
     private static boolean runCommand(CommandSender sender, String command) {
+        String line = stripSlash(command);
         try {
-            return Server.getInstance().executeCommand(sender, stripSlash(command)) > 0;
+            Boolean shimmed = CommandShim.tryExecute(sender, line);
+            if (shimmed != null) {
+                return shimmed;
+            }
+            return Server.getInstance().executeCommand(sender, line) > 0;
         } catch (Throwable e) {
             return false;
         }

@@ -90,6 +90,28 @@ public final class ItemSpec {
         return warnings;
     }
 
+    public String projectileEntity() {
+        JsonObject projectile = Json.obj(components, "minecraft:projectile");
+        return projectile == null ? null : Json.string(projectile, "projectile_entity", null);
+    }
+
+    public float projectilePower() {
+        JsonObject projectile = Json.obj(components, "minecraft:projectile");
+        Float power = projectile == null ? null : Json.decimal(projectile, "power");
+        return power == null ? 2.5f : power;
+    }
+
+    public List<String> customComponents() {
+        List<String> names = new ArrayList<>(Json.strings(components.get("minecraft:custom_components")));
+        for (var entry : components.entrySet()) {
+            String key = entry.getKey();
+            if (!key.startsWith("minecraft:") && key.contains(":") && !names.contains(key)) {
+                names.add(key);
+            }
+        }
+        return names;
+    }
+
     public String displayName() {
         return Components.asString(components.get("minecraft:display_name"));
     }
@@ -425,6 +447,9 @@ public final class ItemSpec {
         }
         for (var entry : components.entrySet()) {
             String key = entry.getKey();
+            if (!key.startsWith("minecraft:") || "minecraft:custom_components".equals(key)) {
+                continue;
+            }
             if (BUILDER_HANDLED.contains(key) || "minecraft:digger".equals(key) || target.contains(key)) {
                 continue;
             }

@@ -6,8 +6,13 @@ import fr.linesia.addonbridge.script.ScriptRuntime;
 import org.graalvm.polyglot.Value;
 import org.powernukkitx.Player;
 import org.powernukkitx.level.Sound;
+import org.cloudburstmc.protocol.bedrock.packet.SetTitlePacket;
 
+import java.util.Arrays;
 import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 public final class JsPlayer extends JsEntity {
 
@@ -60,11 +65,23 @@ public final class JsPlayer extends JsEntity {
                 action("setTitle", arguments -> {
                     Value options = Js.arg(arguments, 1);
                     String subtitle = null;
+                    int fadeIn = STEADY_FADE_IN;
+                    int stay = STEADY_STAY;
+                    int fadeOut = STEADY_FADE_OUT;
                     if (Js.present(options)) {
                         Value sub = options.getMember("subtitle");
-                        subtitle = sub == null || sub.isNull() ? null : sub.toString();
+                        if (sub != null && !sub.isNull()) {
+                            subtitle = text(sub);
+                        }
+                        fadeIn = ticks(options, "fadeInDuration", fadeIn);
+                        stay = ticks(options, "stayDuration", stay);
+                        fadeOut = ticks(options, "fadeOutDuration", fadeOut);
                     }
-                    player.sendTitle(text(Js.arg(arguments, 0)), subtitle == null ? "" : subtitle);
+                    applyTitleTimes(player, fadeIn, stay, fadeOut);
+                    if (subtitle != null && !subtitle.isEmpty()) {
+                        player.setSubtitle(subtitle);
+                    }
+                    sendTitleText(player, text(Js.arg(arguments, 0)));
                 });
                 action("updateSubtitle", arguments -> player.setSubtitle(text(Js.arg(arguments, 0))));
                 call("isForcedHidden", arguments -> Boolean.FALSE);
@@ -90,6 +107,54 @@ public final class JsPlayer extends JsEntity {
     @Override
     protected String dynamicKey() {
         return "player:" + ((Player) entity).getUniqueId();
+    }
+
+    private static final int STEADY_FADE_IN = 0;
+    private static final int STEADY_STAY = 60;
+    private static final int STEADY_FADE_OUT = 0;
+    private static final long TIMES_REASSERT_MILLIS = 2000L;
+    private static final Map<UUID, int[]> TITLE_TIMES = new ConcurrentHashMap<>();
+    private static final Map<UUID, Long> TITLE_TIMES_SENT = new ConcurrentHashMap<>();
+
+    private static void applyTitleTimes(Player player, int fadeIn, int stay, int fadeOut) {
+        int[] wanted = {fadeIn, stay, fadeOut};
+        UUID id = player.getUniqueId();
+        int[] current = TITLE_TIMES.get(id);
+        Long sentAt = TITLE_TIMES_SENT.get(id);
+        long now = System.currentTimeMillis();
+        boolean stale = sentAt == null || now - sentAt > TIMES_REASSERT_MILLIS;
+        if (!stale && current != null && Arrays.equals(current, wanted)) {
+            return;
+        }
+        TITLE_TIMES.put(id, wanted);
+        TITLE_TIMES_SENT.put(id, now);
+        player.setTitleAnimationTimes(fadeIn, stay, fadeOut);
+    }
+
+    private static void sendTitleText(Player player, String title) {
+        SetTitlePacket packet = new SetTitlePacket();
+        packet.setTitleType(SetTitlePacket.TitleType.TITLE);
+        packet.setTitleText(title == null || title.isEmpty() ? " " : title);
+        packet.setFadeInTime(-1);
+        packet.setStayTime(-1);
+        packet.setFadeOutTime(-1);
+        packet.setXuid("");
+        packet.setPlatformOnlineId("");
+        packet.setFilteredTitleMessage("");
+        player.sendPacket(packet);
+    }
+
+    public static void forget(Player player) {
+        TITLE_TIMES.remove(player.getUniqueId());
+        TITLE_TIMES_SENT.remove(player.getUniqueId());
+    }
+
+    private static int ticks(Value options, String name, int fallback) {
+        Value member = options.getMember(name);
+        if (member == null || !member.isNumber()) {
+            return fallback;
+        }
+        return Math.max(0, member.asInt());
     }
 
     static String text(Value value) {

@@ -93,6 +93,27 @@ public abstract class AddonBlock extends Block implements CustomBlock {
             setPropertyValue(CommonBlockProperties.MINECRAFT_CARDINAL_DIRECTION,
                     MinecraftCardinalDirection.fromBlockFace(player.getHorizontalFacing().getOpposite()));
         }
-        return super.place(item, block, target, face, fx, fy, fz, player);
+        boolean placed = super.place(item, block, target, face, fx, fy, fz, player);
+        if (placed) {
+            ScriptRuntime runtime = ScriptRuntime.active();
+            if (runtime != null && spec != null) {
+                for (String component : spec.customComponents()) {
+                    runtime.components().onPlace(component, this, player);
+                }
+            }
+        }
+        return placed;
+    }
+
+    @Override
+    public boolean onBreak(Item item) {
+        BlockSpec spec = spec();
+        ScriptRuntime runtime = ScriptRuntime.active();
+        if (spec != null && runtime != null) {
+            for (String component : spec.customComponents()) {
+                runtime.components().onPlayerDestroy(component, this, null);
+            }
+        }
+        return super.onBreak(item);
     }
 }

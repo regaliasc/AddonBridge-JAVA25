@@ -26,12 +26,37 @@ public final class ScriptEvents implements Listener {
     private final JsEventBus worldAfter;
     private final JsEventBus systemBefore;
     private final JsEventBus systemAfter;
+    private final ScriptScheduler scheduler;
+    private final Log log;
+    private boolean warnedOffThread;
 
-    public ScriptEvents(Log log) {
+    public ScriptEvents(Log log, ScriptScheduler scheduler) {
+        this.log = log;
+        this.scheduler = scheduler;
         this.worldBefore = new JsEventBus(log);
         this.worldAfter = new JsEventBus(log);
         this.systemBefore = new JsEventBus(log);
         this.systemAfter = new JsEventBus(log);
+    }
+
+    private void after(String name, Object payload) {
+        if (org.powernukkitx.Server.getInstance().isPrimaryThread()) {
+            worldAfter.emit(name, payload);
+        } else {
+            scheduler.submit(() -> worldAfter.emit(name, payload));
+        }
+    }
+
+    private boolean canCancelHere(String name) {
+        if (org.powernukkitx.Server.getInstance().isPrimaryThread()) {
+            return true;
+        }
+        if (!warnedOffThread) {
+            warnedOffThread = true;
+            log.detail("Cancellable event " + name + " fired off the main thread, "
+                    + "scripts cannot cancel it");
+        }
+        return false;
     }
 
     public JsEventBus beforeEvents() {
@@ -58,8 +83,8 @@ public final class ScriptEvents implements Listener {
                 read("initialSpawn", () -> Boolean.FALSE);
             }
         };
-        worldAfter.emit("playerSpawn", payload);
-        worldAfter.emit("playerJoin", new JsObject() {
+        after("playerSpawn", payload);
+        after("playerJoin", new JsObject() {
             {
                 read("playerId", () -> String.valueOf(event.getPlayer().getId()));
                 read("playerName", () -> event.getPlayer().getName());
@@ -69,7 +94,8 @@ public final class ScriptEvents implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onQuit(PlayerQuitEvent event) {
-        worldAfter.emit("playerLeave", new JsObject() {
+        fr.linesia.addonbridge.script.api.JsPlayer.forget(event.getPlayer());
+        after("playerLeave", new JsObject() {
             {
                 read("playerId", () -> String.valueOf(event.getPlayer().getId()));
                 read("playerName", () -> event.getPlayer().getName());
@@ -79,7 +105,7 @@ public final class ScriptEvents implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onBreakBefore(BlockBreakEvent event) {
-        if (!worldBefore.listening("playerBreakBlock")) {
+        if (!worldBefore.listening("playerBreakBlock") || !canCancelHere("playerBreakBlock")) {
             return;
         }
         Cancellable payload = new Cancellable() {
@@ -98,7 +124,7 @@ public final class ScriptEvents implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onBreakAfter(BlockBreakEvent event) {
-        worldAfter.emit("playerBreakBlock", new JsObject() {
+        after("playerBreakBlock", new JsObject() {
             {
                 read("player", () -> JsEntity.of(event.getPlayer()));
                 read("block", () -> new JsBlock(event.getBlock()));
@@ -110,7 +136,7 @@ public final class ScriptEvents implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onPlaceBefore(BlockPlaceEvent event) {
-        if (!worldBefore.listening("playerPlaceBlock")) {
+        if (!worldBefore.listening("playerPlaceBlock") || !canCancelHere("playerPlaceBlock")) {
             return;
         }
         Cancellable payload = new Cancellable() {
@@ -129,7 +155,7 @@ public final class ScriptEvents implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onPlaceAfter(BlockPlaceEvent event) {
-        worldAfter.emit("playerPlaceBlock", new JsObject() {
+        after("playerPlaceBlock", new JsObject() {
             {
                 read("player", () -> JsEntity.of(event.getPlayer()));
                 read("block", () -> new JsBlock(event.getBlock()));
@@ -141,7 +167,7 @@ public final class ScriptEvents implements Listener {
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onInteract(PlayerInteractEvent event) {
         if (event.getAction() == PlayerInteractEvent.Action.RIGHT_CLICK_BLOCK && event.getBlock() != null) {
-            worldAfter.emit("playerInteractWithBlock", new JsObject() {
+            after("playerInteractWithBlock", new JsObject() {
                 {
                     read("player", () -> JsEntity.of(event.getPlayer()));
                     read("block", () -> new JsBlock(event.getBlock()));
@@ -152,7 +178,7 @@ public final class ScriptEvents implements Listener {
             });
         }
         if (event.getAction() == PlayerInteractEvent.Action.RIGHT_CLICK_AIR && event.getItem() != null) {
-            worldAfter.emit("itemUse", new JsObject() {
+            after("itemUse", new JsObject() {
                 {
                     read("source", () -> JsEntity.of(event.getPlayer()));
                     read("itemStack", () -> new JsItemStack(event.getItem()));
@@ -163,7 +189,7 @@ public final class ScriptEvents implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onInteractEntity(PlayerInteractEntityEvent event) {
-        worldAfter.emit("playerInteractWithEntity", new JsObject() {
+        after("playerInteractWithEntity", new JsObject() {
             {
                 read("player", () -> JsEntity.of(event.getPlayer()));
                 read("target", () -> JsEntity.of(event.getEntity()));
@@ -174,7 +200,7 @@ public final class ScriptEvents implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onDamage(EntityDamageEvent event) {
-        worldAfter.emit("entityHurt", new JsObject() {
+        after("entityHurt", new JsObject() {
             {
                 read("hurtEntity", () -> JsEntity.of(event.getEntity()));
                 read("damage", () -> (double) event.getFinalDamage());
@@ -188,7 +214,7 @@ public final class ScriptEvents implements Listener {
             }
         });
         if (event instanceof EntityDamageByEntityEvent byEntity) {
-            worldAfter.emit("entityHitEntity", new JsObject() {
+            after("entityHitEntity", new JsObject() {
                 {
                     read("damagingEntity", () -> JsEntity.of(byEntity.getDamager()));
                     read("hitEntity", () -> JsEntity.of(byEntity.getEntity()));
@@ -197,9 +223,14 @@ public final class ScriptEvents implements Listener {
         }
     }
 
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onSpawn(org.powernukkitx.event.entity.EntitySpawnEvent event) {
+        entitySpawn(event.getEntity());
+    }
+
     @EventHandler(priority = EventPriority.MONITOR)
     public void onDeath(EntityDeathEvent event) {
-        worldAfter.emit("entityDie", new JsObject() {
+        after("entityDie", new JsObject() {
             {
                 read("deadEntity", () -> JsEntity.of(event.getEntity()));
                 read("damageSource", () -> new JsObject() {
@@ -213,7 +244,7 @@ public final class ScriptEvents implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onChat(PlayerChatEvent event) {
-        if (!worldBefore.listening("chatSend")) {
+        if (!worldBefore.listening("chatSend") || !canCancelHere("chatSend")) {
             return;
         }
         Cancellable payload = new Cancellable() {
@@ -225,6 +256,70 @@ public final class ScriptEvents implements Listener {
         worldBefore.emit("chatSend", payload);
         if (payload.cancelled()) {
             event.setCancelled(true);
+        }
+    }
+
+    public void projectileHitEntity(org.powernukkitx.entity.Entity projectile,
+                                    org.powernukkitx.entity.Entity hit) {
+        after("projectileHitEntity", new JsObject() {
+            {
+                read("projectile", () -> JsEntity.of(projectile));
+                read("source", () -> null);
+                read("dimension", () -> projectile.getLevel() == null
+                        ? null : new JsDimension(projectile.getLevel()));
+                read("location", () -> Js.location(projectile.getPosition()));
+                read("hitVector", () -> Js.location(projectile.getDirectionVector()));
+                call("getEntityHit", arguments -> new JsObject() {
+                    {
+                        read("entity", () -> JsEntity.of(hit));
+                    }
+                });
+            }
+        });
+    }
+
+    public void projectileHitBlock(org.powernukkitx.entity.Entity projectile,
+                                   org.powernukkitx.block.Block block) {
+        after("projectileHitBlock", new JsObject() {
+            {
+                read("projectile", () -> JsEntity.of(projectile));
+                read("source", () -> null);
+                read("dimension", () -> projectile.getLevel() == null
+                        ? null : new JsDimension(projectile.getLevel()));
+                read("location", () -> Js.location(projectile.getPosition()));
+                read("hitVector", () -> Js.location(projectile.getDirectionVector()));
+                call("getBlockHit", arguments -> new JsObject() {
+                    {
+                        read("block", () -> new JsBlock(block));
+                        read("face", () -> "Up");
+                    }
+                });
+            }
+        });
+    }
+
+    public void entitySpawn(org.powernukkitx.entity.Entity entity) {
+        after("entitySpawn", new JsObject() {
+            {
+                read("entity", () -> JsEntity.of(entity));
+                read("cause", () -> "Spawned");
+            }
+        });
+    }
+
+    public void scriptEvent(String id, String message, org.powernukkitx.entity.Entity source) {
+        JsObject payload = new JsObject() {
+            {
+                read("id", () -> id);
+                read("message", () -> message);
+                read("sourceType", () -> source == null ? "Server" : "Entity");
+                read("sourceEntity", () -> JsEntity.of(source));
+            }
+        };
+        if (org.powernukkitx.Server.getInstance().isPrimaryThread()) {
+            systemAfter.emit("scriptEventReceive", payload);
+        } else {
+            scheduler.submit(() -> systemAfter.emit("scriptEventReceive", payload));
         }
     }
 

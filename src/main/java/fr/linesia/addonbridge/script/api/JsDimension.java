@@ -154,6 +154,11 @@ public final class JsDimension extends JsObject {
         action("fillBlocks", arguments -> {
         });
         action("spawnParticle", arguments -> {
+            String effect = Js.string(Js.arg(arguments, 0), null);
+            Vector3 position = Js.vector(Js.arg(arguments, 1));
+            if (effect != null && position != null) {
+                level.addParticleEffect(position, effect);
+            }
         });
     }
 
