@@ -28,6 +28,7 @@ public final class AddonsCommand {
             case "scripts" -> scripts(plugin, sender);
             case "info" -> args.length < 2 ? false : info(plugin, sender, args[1]);
             case "check" -> check(plugin, sender, args.length > 1 && "all".equalsIgnoreCase(args[1]));
+            case "entities" -> entities(sender, args.length > 1 ? args[1] : null);
             default -> false;
         };
     }
@@ -69,6 +70,22 @@ public final class AddonsCommand {
         }
         sender.sendMessage(TextFormat.AQUA + "Scripts: " + plugin.report().scriptModules()
                 + " modules, " + plugin.report().scriptComponents() + " custom components.");
+        fr.linesia.addonbridge.script.ScriptRuntime runtime =
+                fr.linesia.addonbridge.script.ScriptRuntime.active();
+        if (runtime != null) {
+            List<String> names = runtime.components().registeredComponents();
+            sender.sendMessage(TextFormat.GRAY + "Registered components: "
+                    + (names.isEmpty() ? "none" : String.join(", ", names)));
+            Map<String, Integer> fired = runtime.components().invocations();
+            if (fired.isEmpty()) {
+                sender.sendMessage(TextFormat.YELLOW
+                        + "No custom component hook has fired since startup.");
+            } else {
+                sender.sendMessage(TextFormat.AQUA + "Component hooks fired:");
+                fired.forEach((key, count) -> sender.sendMessage(
+                        TextFormat.GRAY + "  " + key + " x" + count));
+            }
+        }
         List<String> missing = fr.linesia.addonbridge.script.JsObject.missingMembers();
         if (missing.isEmpty()) {
             sender.sendMessage(TextFormat.GREEN + "No missing @minecraft/server API reached.");
@@ -142,6 +159,30 @@ public final class AddonsCommand {
             sender.sendMessage(TextFormat.GREEN
                     + "Every icon, geometry and attachable the behaviour packs reference exists.");
         }
+        return true;
+    }
+
+    private static boolean entities(CommandSender sender, String filter) {
+        Map<String, Integer> counts = new java.util.TreeMap<>();
+        for (org.powernukkitx.level.Level level : org.powernukkitx.Server.getInstance().getLevels().values()) {
+            for (org.powernukkitx.entity.Entity entity : level.getEntities()) {
+                String id = entity.getIdentifier();
+                if (id == null || (filter != null && !id.contains(filter))) {
+                    continue;
+                }
+                if (filter == null && !AddonRegistry.hasEntity(id)) {
+                    continue;
+                }
+                counts.merge(id, 1, Integer::sum);
+            }
+        }
+        if (counts.isEmpty()) {
+            sender.sendMessage(TextFormat.GRAY + "No matching entity is loaded right now.");
+            return true;
+        }
+        sender.sendMessage(TextFormat.AQUA + "Loaded entities:");
+        counts.forEach((id, count) -> sender.sendMessage(
+                TextFormat.GRAY + "  " + id + " x" + count));
         return true;
     }
 

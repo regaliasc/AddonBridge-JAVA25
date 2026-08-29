@@ -127,7 +127,7 @@ public class AddonBridge extends PluginBase {
                 config.getInt("creative-menu-limit", 0),
                 config.getBoolean("register-loot-tables", true),
                 config.getBoolean("register-entity-ai", true),
-                config.getBoolean("creative-group-per-addon", true));
+                config.getBoolean("creative-group-per-addon", false));
         ClassFactory classes = new ClassFactory();
         BehaviorLoader behaviors = new BehaviorLoader(this, classes, log, report, options);
         RecipeLoader recipes = new RecipeLoader(log, report);

@@ -12,13 +12,16 @@ import org.powernukkitx.entity.Entity;
 import org.powernukkitx.item.Item;
 import org.powernukkitx.math.BlockFace;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 public final class CustomComponents {
 
     private final Map<String, Value> blockComponents = new LinkedHashMap<>();
     private final Map<String, Value> itemComponents = new LinkedHashMap<>();
+    private final Map<String, Integer> invocations = new LinkedHashMap<>();
     private final Log log;
     private boolean frozen;
 
@@ -229,11 +232,27 @@ public final class CustomComponents {
     private boolean invoke(String component, String hook, Value callback, JsObject event) {
         try {
             callback.executeVoid(event, JsObject.empty());
+            count(component + "." + hook);
             return true;
         } catch (Throwable e) {
+            count(component + "." + hook + " FAILED");
             log.warn("Component " + component + "." + hook + " failed", e);
             return false;
         }
+    }
+
+    private void count(String key) {
+        invocations.merge(key, 1, Integer::sum);
+    }
+
+    public Map<String, Integer> invocations() {
+        return invocations;
+    }
+
+    public List<String> registeredComponents() {
+        List<String> names = new ArrayList<>(blockComponents.keySet());
+        names.addAll(itemComponents.keySet());
+        return names;
     }
 
     private static String faceName(BlockFace face) {
