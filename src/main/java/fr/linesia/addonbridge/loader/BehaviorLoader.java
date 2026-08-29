@@ -16,8 +16,11 @@ import org.powernukkitx.block.Block;
 import org.powernukkitx.entity.Entity;
 import org.powernukkitx.item.Item;
 import org.powernukkitx.plugin.Plugin;
+import org.cloudburstmc.protocol.bedrock.data.payload.creative.CreativeGroupInfoPayload;
+import org.cloudburstmc.protocol.bedrock.data.payload.creative.CreativeItemEntryPayload;
+import org.cloudburstmc.protocol.bedrock.data.payload.creative.CreativeItemCategory;
 import org.powernukkitx.item.customitem.data.CreativeCategory;
-import org.powernukkitx.network.protocol.types.inventory.creative.CreativeCustomGroups;
+import org.powernukkitx.registry.CreativeItemRegistry;
 import org.powernukkitx.registry.Registries;
 
 import java.io.IOException;
@@ -160,11 +163,20 @@ public final class BehaviorLoader {
         if (pendingGroups.isEmpty()) {
             return;
         }
+        Map<String, Integer> assigned = new LinkedHashMap<>();
+        var groups = Registries.CREATIVE.getGroupList();
+        int index = groups.size();
         for (PendingGroup group : pendingGroups.values()) {
             CreativeCategory category = group.category == null
                     ? CreativeCategory.ITEMS : group.category;
             try {
-                CreativeCustomGroups.define(category.getItemCategory(), group.name, group.icon);
+                CreativeGroupInfoPayload payload = new CreativeGroupInfoPayload();
+                payload.setCreativeCategory(CreativeItemCategory.valueOf(category.name()));
+                payload.setName(group.name);
+                payload.setGroupIconItem(Item.get(group.icon).toNetwork());
+                groups.add(payload);
+                assigned.put(group.name, index);
+                index++;
                 definedGroups = true;
                 report.addGroup();
             } catch (RuntimeException e) {
@@ -172,6 +184,21 @@ public final class BehaviorLoader {
             }
         }
         pendingGroups.clear();
+        if (assigned.isEmpty()) {
+            return;
+        }
+        int moved = 0;
+        for (CreativeItemEntryPayload entry : CreativeItemRegistry.ITEM_DATA) {
+            String id = entry.getItemInstance().getDefinition().getIdentifier();
+            String group = CreativeItemRegistry.ITEM_GROUP_MAP.get(id);
+            Integer target = group == null ? null : assigned.get(group);
+            if (target != null && entry.getGroupIndex() != target) {
+                entry.setGroupIndex(target);
+                moved++;
+            }
+        }
+        log.info("Creative menu: " + assigned.size() + " addon groups appended, "
+                + moved + " entries moved out of the vanilla groups.");
     }
 
     public boolean definedCreativeGroups() {

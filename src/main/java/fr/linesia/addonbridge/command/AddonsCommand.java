@@ -29,6 +29,7 @@ public final class AddonsCommand {
             case "info" -> args.length < 2 ? false : info(plugin, sender, args[1]);
             case "check" -> check(plugin, sender, args.length > 1 && "all".equalsIgnoreCase(args[1]));
             case "entities" -> entities(sender, args.length > 1 ? args[1] : null);
+            case "creative" -> creative(sender);
             default -> false;
         };
     }
@@ -158,6 +159,59 @@ public final class AddonsCommand {
                 && index.missingTextureFiles().isEmpty()) {
             sender.sendMessage(TextFormat.GREEN
                     + "Every icon, geometry and attachable the behaviour packs reference exists.");
+        }
+        return true;
+    }
+
+    private static boolean creative(CommandSender sender) {
+        var groups = new java.util.ArrayList<>(
+                org.powernukkitx.registry.Registries.CREATIVE.getGroupList());
+        sender.sendMessage(TextFormat.AQUA + "Creative groups: " + groups.size());
+
+        Map<Integer, Integer> addonPerGroup = new java.util.TreeMap<>();
+        Map<Integer, Integer> vanillaPerGroup = new java.util.TreeMap<>();
+        int outOfRange = 0;
+        for (var entry : org.powernukkitx.registry.CreativeItemRegistry.ITEM_DATA) {
+            String id = entry.getItemInstance().getDefinition().getIdentifier();
+            int index = entry.getGroupIndex();
+            if (index < 0 || index >= groups.size()) {
+                outOfRange++;
+                continue;
+            }
+            if (AddonRegistry.hasItem(id) || AddonRegistry.hasBlock(id)) {
+                addonPerGroup.merge(index, 1, Integer::sum);
+            } else {
+                vanillaPerGroup.merge(index, 1, Integer::sum);
+            }
+        }
+        if (outOfRange > 0) {
+            sender.sendMessage(TextFormat.RED + String.valueOf(outOfRange)
+                    + " creative entries point at a group index that does not exist.");
+        }
+        int shared = 0;
+        for (Integer index : addonPerGroup.keySet()) {
+            if (vanillaPerGroup.containsKey(index)) {
+                shared++;
+            }
+        }
+        sender.sendMessage(TextFormat.GRAY + "Groups holding addon content: " + addonPerGroup.size()
+                + ", of which " + shared + " also hold vanilla items.");
+        int shown = 0;
+        for (var line : addonPerGroup.entrySet()) {
+            if (shown++ >= 14) {
+                break;
+            }
+            int index = line.getKey();
+            int vanilla = vanillaPerGroup.getOrDefault(index, 0);
+            String name = groups.get(index).getName();
+            sender.sendMessage(TextFormat.GRAY + "  [" + index + "] "
+                    + (name == null || name.isBlank() ? "(unnamed)" : name)
+                    + " addon=" + line.getValue() + " vanilla=" + vanilla
+                    + " " + groups.get(index).getCreativeCategory());
+        }
+        if (addonPerGroup.size() > 14) {
+            sender.sendMessage(TextFormat.DARK_GRAY + "  ... and "
+                    + (addonPerGroup.size() - 14) + " more groups.");
         }
         return true;
     }

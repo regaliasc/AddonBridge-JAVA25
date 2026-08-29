@@ -21,9 +21,9 @@ public final class Projectiles {
                 player.getY() + player.getEyeHeight() - 0.2,
                 player.getZ());
 
-        Entity spawned = Registries.ENTITY.provideEntity(identifier,
-                player.getLevel().getChunk(origin.getChunkX(), origin.getChunkZ()),
-                Entity.getDefaultNBT(origin, direction, (float) eye.getYaw(), (float) eye.getPitch()));
+        Entity spawned = Entity.createEntity(identifier,
+                new Location(origin.x, origin.y, origin.z,
+                        eye.getYaw(), eye.getPitch(), player.getLevel()));
         if (spawned == null) {
             return false;
         }

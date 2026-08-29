@@ -35,7 +35,7 @@ creative-menu-limit: 0
 # among them. With this on, that pack gets "Blocks Armor Tools Pickaxe" and
 # the vanilla groups stay clean. Packs that ship their own item_catalog are
 # untouched either way.
-creative-group-per-addon: false
+creative-group-per-addon: true
 
 register-items: true
 register-blocks: true

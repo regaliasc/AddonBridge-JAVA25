@@ -203,9 +203,8 @@ public abstract class AddonEntity extends EntityMob implements CustomEntity {
             return;
         }
         spawnDeadline = currentTick + (wait + (int) (Math.random() * span)) * 20;
-        org.powernukkitx.entity.Entity spawned = org.powernukkitx.registry.Registries.ENTITY.provideEntity(
-                type, getLevel().getChunk(getChunkX(), getChunkZ()),
-                org.powernukkitx.entity.Entity.getDefaultNBT(this.add(0, 0.5, 0)));
+        org.powernukkitx.entity.Entity spawned = org.powernukkitx.entity.Entity.createEntity(type,
+                new org.powernukkitx.level.Location(x, y + 0.5, z, 0, 0, getLevel()));
         if (spawned != null) {
             spawned.spawnToAll();
         }

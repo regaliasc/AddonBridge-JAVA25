@@ -127,7 +127,7 @@ public class AddonBridge extends PluginBase {
                 config.getInt("creative-menu-limit", 0),
                 config.getBoolean("register-loot-tables", true),
                 config.getBoolean("register-entity-ai", true),
-                config.getBoolean("creative-group-per-addon", false));
+                config.getBoolean("creative-group-per-addon", true));
         ClassFactory classes = new ClassFactory();
         BehaviorLoader behaviors = new BehaviorLoader(this, classes, log, report, options);
         RecipeLoader recipes = new RecipeLoader(log, report);
@@ -184,15 +184,11 @@ public class AddonBridge extends PluginBase {
                 spawnRules.load(pack);
             }
         }
+        if (withGroups) {
+            catalog.commit();
+        }
         if (creativeMenu) {
             behaviors.injectCreativeGroups();
-        }
-        if (behaviors.definedCreativeGroups() || catalog.defined()) {
-            try {
-                org.powernukkitx.registry.CreativeGroupsRegistry.register();
-            } catch (RuntimeException e) {
-                log.warn("Creative group injection failed", e);
-            }
         }
         if (behaviors.creativeSkipped() > 0) {
             log.warn("Creative menu capped at " + config.getInt("creative-menu-limit", 0)

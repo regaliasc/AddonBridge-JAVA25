@@ -110,4 +110,15 @@ public final class CatalogLoader {
     public boolean defined() {
         return defined;
     }
+
+    public void commit() {
+        if (!defined) {
+            return;
+        }
+        try {
+            org.powernukkitx.registry.CreativeGroupsRegistry.register();
+        } catch (RuntimeException e) {
+            log.warn("Creative group injection failed", e);
+        }
+    }
 }

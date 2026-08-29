@@ -75,9 +75,8 @@ public final class JsDimension extends JsObject {
             if (typeId == null || position == null) {
                 return null;
             }
-            Entity spawned = Registries.ENTITY.provideEntity(typeId,
-                    level.getChunk(position.getChunkX(), position.getChunkZ()),
-                    Entity.getDefaultNBT(position));
+            Entity spawned = Entity.createEntity(typeId,
+                    new org.powernukkitx.level.Location(position.x, position.y, position.z, 0, 0, level));
             if (spawned == null) {
                 return null;
             }
