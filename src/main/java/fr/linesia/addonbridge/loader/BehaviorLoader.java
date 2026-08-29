@@ -48,6 +48,7 @@ public final class BehaviorLoader {
     private final List<BlockSpec> blocks = new ArrayList<>();
     private final List<ItemSpec> items = new ArrayList<>();
     private final Map<String, PendingGroup> pendingGroups = new LinkedHashMap<>();
+    private final Map<String, String> groupByIdentifier = new LinkedHashMap<>();
     private int creativeBudget;
     private int creativeSkipped;
     private boolean definedGroups;
@@ -139,7 +140,7 @@ public final class BehaviorLoader {
         items.clear();
     }
 
-    private String ownGroup(String source, String category, String group, String icon) {
+    private String ownGroup(String source, String category, String group, String identifier) {
         if (!options.creativeGroupPerAddon() || !options.creativeMenu()
                 || !group.startsWith("itemGroup.name.")) {
             return null;
@@ -147,7 +148,8 @@ public final class BehaviorLoader {
         String suffix = group.substring("itemGroup.name.".length());
         String name = readable(source) + " " + readable(suffix);
         pendingGroups.computeIfAbsent(name,
-                key -> new PendingGroup(Components.category(category), key, icon));
+                key -> new PendingGroup(Components.category(category), key, identifier));
+        groupByIdentifier.put(identifier, name);
         return name;
     }
 
@@ -190,13 +192,14 @@ public final class BehaviorLoader {
         int moved = 0;
         for (CreativeItemEntryPayload entry : CreativeItemRegistry.ITEM_DATA) {
             String id = entry.getItemInstance().getDefinition().getIdentifier();
-            String group = CreativeItemRegistry.ITEM_GROUP_MAP.get(id);
+            String group = groupByIdentifier.get(id);
             Integer target = group == null ? null : assigned.get(group);
             if (target != null && entry.getGroupIndex() != target) {
                 entry.setGroupIndex(target);
                 moved++;
             }
         }
+        groupByIdentifier.clear();
         log.info("Creative menu: " + assigned.size() + " addon groups appended, "
                 + moved + " entries moved out of the vanilla groups.");
     }
