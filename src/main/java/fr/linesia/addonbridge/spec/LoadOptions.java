@@ -5,10 +5,10 @@ public record LoadOptions(boolean passthroughComponents,
                           boolean creativeMenu,
                           int creativeMenuLimit,
                           boolean lootTables,
-                          boolean entityAi) {
-
+                          boolean entityAi,
+                          boolean creativeGroupPerAddon) {
     public LoadOptions withoutCreativeMenu() {
         return new LoadOptions(passthroughComponents, applyPlacementTraits, false,
-                creativeMenuLimit, lootTables, entityAi);
+                creativeMenuLimit, lootTables, entityAi, creativeGroupPerAddon);
     }
 }

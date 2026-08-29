@@ -58,6 +58,7 @@ public final class ItemSpec {
     private final JsonObject description;
     private final JsonObject components;
     private LoadOptions options;
+    private String creativeGroupOverride;
     private final List<String> warnings = new ArrayList<>();
 
     private ItemSpec(String source, String identifier, JsonObject description, JsonObject components,
@@ -82,6 +83,10 @@ public final class ItemSpec {
         JsonObject components = Json.obj(item, "components");
         return new ItemSpec(source, identifier, description,
                 components == null ? new JsonObject() : components, options);
+    }
+
+    public void applyCreativeGroup(String group) {
+        this.creativeGroupOverride = group;
     }
 
     public void applyOptions(LoadOptions options) {
@@ -175,7 +180,7 @@ public final class ItemSpec {
         JsonObject menu = Json.obj(description, "menu_category");
         CreativeCategory category = Components.category(creativeCategory());
         safe("menu_category", () -> builder.creativeCategory(category == null ? CreativeCategory.ITEMS : category));
-        String group = creativeGroup();
+        String group = creativeGroupOverride != null ? creativeGroupOverride : creativeGroup();
         if (!group.isBlank()) {
             safe("menu_category.group", () -> builder.creativeGroup(group));
         }
@@ -555,7 +560,8 @@ public final class ItemSpec {
         }
         JsonObject digger = Json.obj(components, "minecraft:digger");
         if (digger != null) {
-            safe("digger", () -> target.put("minecraft:digger", NbtJson.toCompound(digger)));
+            safe("digger", () -> target.put("minecraft:digger",
+                    NbtJson.toCompound(normalizedDigger(digger))));
         }
         if (!options.passthroughComponents()) {
             return;
@@ -575,6 +581,40 @@ public final class ItemSpec {
                 }
             });
         }
+    }
+
+    private static JsonObject normalizedDigger(JsonObject digger) {
+        JsonArray speeds = Json.array(digger, "destroy_speeds");
+        if (speeds == null) {
+            return digger;
+        }
+        JsonObject copy = new JsonObject();
+        for (var entry : digger.entrySet()) {
+            copy.add(entry.getKey(), entry.getValue());
+        }
+        JsonArray normalized = new JsonArray();
+        for (JsonElement element : speeds) {
+            if (!element.isJsonObject()) {
+                normalized.add(element);
+                continue;
+            }
+            JsonObject rule = element.getAsJsonObject();
+            String name = Components.asString(rule.get("block"));
+            if (name == null) {
+                normalized.add(rule);
+                continue;
+            }
+            JsonObject rewritten = new JsonObject();
+            for (var entry : rule.entrySet()) {
+                rewritten.add(entry.getKey(), entry.getValue());
+            }
+            JsonObject block = new JsonObject();
+            block.addProperty("name", name);
+            rewritten.add("block", block);
+            normalized.add(rewritten);
+        }
+        copy.add("destroy_speeds", normalized);
+        return copy;
     }
 
     private void safe(String component, Runnable action) {

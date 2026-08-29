@@ -10,11 +10,14 @@ import fr.linesia.addonbridge.runtime.EnumStates;
 import fr.linesia.addonbridge.spec.BlockSpec;
 import fr.linesia.addonbridge.spec.EntitySpec;
 import fr.linesia.addonbridge.spec.ItemSpec;
+import fr.linesia.addonbridge.spec.Components;
 import fr.linesia.addonbridge.spec.LoadOptions;
 import org.powernukkitx.block.Block;
 import org.powernukkitx.entity.Entity;
 import org.powernukkitx.item.Item;
 import org.powernukkitx.plugin.Plugin;
+import org.powernukkitx.item.customitem.data.CreativeCategory;
+import org.powernukkitx.network.protocol.types.inventory.creative.CreativeCustomGroups;
 import org.powernukkitx.registry.Registries;
 
 import java.io.IOException;
@@ -22,7 +25,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 import java.util.stream.Stream;
 
@@ -39,8 +44,10 @@ public final class BehaviorLoader {
     private final EnumStates enums;
     private final List<BlockSpec> blocks = new ArrayList<>();
     private final List<ItemSpec> items = new ArrayList<>();
+    private final Map<String, PendingGroup> pendingGroups = new LinkedHashMap<>();
     private int creativeBudget;
     private int creativeSkipped;
+    private boolean definedGroups;
 
     public BehaviorLoader(Plugin plugin, ClassFactory classes, Log log, LoadReport report, LoadOptions options) {
         this.plugin = plugin;
@@ -115,14 +122,63 @@ public final class BehaviorLoader {
     public void commit() {
         blocks.sort(creativeOrder(BlockSpec::creativeCategory, BlockSpec::creativeGroup));
         for (BlockSpec spec : blocks) {
+            spec.applyCreativeGroup(ownGroup(spec.source(), spec.creativeCategory(),
+                    spec.creativeGroup(), spec.identifier()));
             registerBlock(spec);
         }
         items.sort(creativeOrder(ItemSpec::creativeCategory, ItemSpec::creativeGroup));
         for (ItemSpec spec : items) {
+            spec.applyCreativeGroup(ownGroup(spec.source(), spec.creativeCategory(),
+                    spec.creativeGroup(), spec.identifier()));
             registerItem(spec);
         }
         blocks.clear();
         items.clear();
+    }
+
+    private String ownGroup(String source, String category, String group, String icon) {
+        if (!options.creativeGroupPerAddon() || !options.creativeMenu()
+                || !group.startsWith("itemGroup.name.")) {
+            return null;
+        }
+        String suffix = group.substring("itemGroup.name.".length());
+        String name = readable(source) + " " + readable(suffix);
+        pendingGroups.computeIfAbsent(name,
+                key -> new PendingGroup(Components.category(category), key, icon));
+        return name;
+    }
+
+    private static String readable(String raw) {
+        String spaced = raw.replace('_', ' ').replaceAll("(?<=[a-z])(?=[A-Z])", " ").trim();
+        if (spaced.isEmpty()) {
+            return spaced;
+        }
+        return Character.toUpperCase(spaced.charAt(0)) + spaced.substring(1);
+    }
+
+    public void injectCreativeGroups() {
+        if (pendingGroups.isEmpty()) {
+            return;
+        }
+        for (PendingGroup group : pendingGroups.values()) {
+            CreativeCategory category = group.category == null
+                    ? CreativeCategory.ITEMS : group.category;
+            try {
+                CreativeCustomGroups.define(category.getItemCategory(), group.name, group.icon);
+                definedGroups = true;
+                report.addGroup();
+            } catch (RuntimeException e) {
+                log.warn("Creative group skipped: " + group.name, e);
+            }
+        }
+        pendingGroups.clear();
+    }
+
+    public boolean definedCreativeGroups() {
+        return definedGroups;
+    }
+
+    private record PendingGroup(CreativeCategory category, String name, String icon) {
     }
 
     private static <T> Comparator<T> creativeOrder(

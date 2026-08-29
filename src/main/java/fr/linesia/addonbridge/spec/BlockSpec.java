@@ -63,6 +63,7 @@ public final class BlockSpec {
     private final JsonObject components;
     private final JsonArray permutations;
     private LoadOptions options;
+    private String creativeGroupOverride;
     private final boolean facesPlacer;
     private final BlockProperties properties;
     private final List<String> blockTags;
@@ -191,6 +192,10 @@ public final class BlockSpec {
             }
         }
         return facesPlacer;
+    }
+
+    public void applyCreativeGroup(String group) {
+        this.creativeGroupOverride = group;
     }
 
     public void applyOptions(LoadOptions options) {
@@ -344,8 +349,8 @@ public final class BlockSpec {
         CreativeCategory category = Components.category(Json.string(menu, "category", null));
         safe("menu_category", () -> builder.creativeCategory(
                 category == null ? CreativeCategory.CONSTRUCTION : category));
-        String group = Json.string(menu, "group", null);
-        if (group != null && !group.isBlank()) {
+        String group = creativeGroupOverride != null ? creativeGroupOverride : creativeGroup();
+        if (!group.isBlank()) {
             safe("menu_category.group", () -> builder.creativeGroup(group));
         }
         Boolean hidden = Json.bool(menu, "is_hidden_in_commands");

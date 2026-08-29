@@ -93,7 +93,7 @@ public final class ScriptRuntime implements AutoCloseable {
                     .option("js.ecmascript-version", "2023")
                     .build();
         } catch (Throwable e) {
-            log.error("Moteur JavaScript indisponible", e);
+            log.error("JavaScript engine unavailable", e);
             return false;
         }
 

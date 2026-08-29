@@ -145,6 +145,16 @@ skipped: that is the block item, already created when the block was registered.
 | `disabled` | `[]` | File or folder names to ignore, without extension |
 | `log-level` | `normal` | `quiet`, `normal` or `verbose` |
 
+### Creative menu grouping
+
+`creative-group-per-addon` (on by default) gives each addon its own creative
+groups. A pack with thousands of tools declares the vanilla group names
+(`itemGroup.name.pickaxe` and friends), so its 1021 pickaxes land **inside** the
+vanilla pickaxe group and your iron pickaxe disappears among them. With the
+option on, that pack gets a `Blocks Armor Tools Pickaxe` group of its own and
+the vanilla groups stay clean. A pack shipping its own `item_catalog` already
+declares real groups and is left alone.
+
 ### Creative menu ordering
 
 Addon items and blocks are registered **sorted by creative category and group**.

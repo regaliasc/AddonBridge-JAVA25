@@ -26,8 +26,14 @@ public class AddonItem extends Item implements CustomItem {
     @Override
     public Integer getDiggerSpeed(@Nullable Block block) {
         DiggerRules rules = AddonRegistry.digger(getId());
-        Integer speed = rules == null ? null : rules.speedFor(block);
-        return speed != null ? speed : super.getDiggerSpeed(block);
+        if (rules != null) {
+            return rules.speedFor(block);
+        }
+        try {
+            return super.getDiggerSpeed(block);
+        } catch (Throwable e) {
+            return null;
+        }
     }
 
     @Override

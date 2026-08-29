@@ -9,7 +9,6 @@ import fr.linesia.addonbridge.pack.AddonPack;
 import fr.linesia.addonbridge.spec.Components;
 import org.powernukkitx.item.customitem.data.CreativeCategory;
 import org.powernukkitx.network.protocol.types.inventory.creative.CreativeCustomGroups;
-import org.powernukkitx.registry.CreativeGroupsRegistry;
 import org.powernukkitx.registry.CreativeItemRegistry;
 
 import java.io.IOException;
@@ -108,14 +107,7 @@ public final class CatalogLoader {
         }
     }
 
-    public void commit() {
-        if (!defined) {
-            return;
-        }
-        try {
-            CreativeGroupsRegistry.register();
-        } catch (RuntimeException e) {
-            log.warn("Creative group injection failed", e);
-        }
+    public boolean defined() {
+        return defined;
     }
 }

@@ -29,6 +29,14 @@ creative-menu: true
 # Raise it off zero only if a very large pack turns out to overload a client.
 creative-menu-limit: 0
 
+# Give every addon its own creative groups instead of dropping its content
+# into the vanilla ones. A pack with thousands of tools declares the vanilla
+# groups (itemGroup.name.pickaxe and friends), which buries the vanilla items
+# among them. With this on, that pack gets "Blocks Armor Tools Pickaxe" and
+# the vanilla groups stay clean. Packs that ship their own item_catalog are
+# untouched either way.
+creative-group-per-addon: true
+
 register-items: true
 register-blocks: true
 register-entities: true
