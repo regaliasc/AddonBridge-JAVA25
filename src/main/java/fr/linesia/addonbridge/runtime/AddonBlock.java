@@ -12,7 +12,10 @@ import org.powernukkitx.block.customblock.CustomBlockDefinition;
 import org.powernukkitx.block.property.CommonBlockProperties;
 import org.powernukkitx.block.property.enums.MinecraftCardinalDirection;
 import org.powernukkitx.entity.Entity;
+import org.powernukkitx.entity.components.RideableComponent;
 import org.powernukkitx.item.Item;
+import org.powernukkitx.math.AxisAlignedBB;
+import org.powernukkitx.math.SimpleAxisAlignedBB;
 import org.powernukkitx.math.BlockFace;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -65,7 +68,31 @@ public abstract class AddonBlock extends Block implements CustomBlock {
         for (String component : spec.customComponents()) {
             handled |= runtime.components().onPlayerInteract(component, this, player, blockFace);
         }
+        if (!handled && seatPlayer(player)) {
+            return true;
+        }
         return handled || super.onActivate(item, player, blockFace, fx, fy, fz);
+    }
+
+    private boolean seatPlayer(Player player) {
+        if (getLevel() == null || player.isSneaking() || player.riding != null) {
+            return false;
+        }
+        AxisAlignedBB box = new SimpleAxisAlignedBB(x, y, z, x + 1, y + 1.4, z + 1);
+        for (Entity candidate : getLevel().getCollidingEntities(box)) {
+            if (candidate == player || !candidate.isRideable()) {
+                continue;
+            }
+            RideableComponent rideable = candidate.getComponentRideable();
+            if (rideable != null
+                    && candidate.getPassengers().size() < Math.max(1, rideable.seatCount())
+                    && candidate.isAllowedRider(player)
+                    && candidate.mountEntity(player, true)) {
+                AddonEntity.countMount(candidate.getIdentifier());
+                return true;
+            }
+        }
+        return false;
     }
 
     @Override

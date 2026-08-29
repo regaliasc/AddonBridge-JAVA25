@@ -140,12 +140,14 @@ public final class BehaviorLoader {
         items.clear();
     }
 
+    private static final String VANILLA_GROUP = "itemGroup.name.";
+
     private String ownGroup(String source, String category, String group, String identifier) {
-        if (!options.creativeGroupPerAddon() || !options.creativeMenu()
-                || !group.startsWith("itemGroup.name.")) {
+        int marker = group.indexOf(VANILLA_GROUP);
+        if (!options.creativeGroupPerAddon() || !options.creativeMenu() || marker < 0) {
             return null;
         }
-        String suffix = group.substring("itemGroup.name.".length());
+        String suffix = group.substring(marker + VANILLA_GROUP.length());
         String name = readable(source) + " " + readable(suffix);
         pendingGroups.computeIfAbsent(name,
                 key -> new PendingGroup(Components.category(category), key, identifier));

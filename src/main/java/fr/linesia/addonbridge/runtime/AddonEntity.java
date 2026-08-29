@@ -30,6 +30,15 @@ import java.util.Set;
 public abstract class AddonEntity extends EntityMob implements CustomEntity {
 
     private static final String GROUPS_TAG = "AddonBridgeGroups";
+    private static final java.util.Map<String, Integer> MOUNTS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    public static void countMount(String identifier) {
+        MOUNTS.merge(identifier, 1, Integer::sum);
+    }
+
+    public static java.util.Map<String, Integer> mounts() {
+        return MOUNTS;
+    }
 
     private Set<String> activeGroups;
     private JsonObject merged;
@@ -283,8 +292,9 @@ public abstract class AddonEntity extends EntityMob implements CustomEntity {
         if (rideable != null && player != null
                 && !(rideable.crouchingSkipInteract() && player.isSneaking())
                 && isAllowedRider(player)
-                && getPassengers().size() < Math.max(1, rideable.seatCount())) {
-            mountEntity(player, true);
+                && getPassengers().size() < Math.max(1, rideable.seatCount())
+                && mountEntity(player, true)) {
+            countMount(getIdentifier());
         }
 
         return false;

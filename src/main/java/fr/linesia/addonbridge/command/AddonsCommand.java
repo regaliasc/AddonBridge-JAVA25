@@ -237,6 +237,14 @@ public final class AddonsCommand {
         sender.sendMessage(TextFormat.AQUA + "Loaded entities:");
         counts.forEach((id, count) -> sender.sendMessage(
                 TextFormat.GRAY + "  " + id + " x" + count));
+        Map<String, Integer> mounts = fr.linesia.addonbridge.runtime.AddonEntity.mounts();
+        if (mounts.isEmpty()) {
+            sender.sendMessage(TextFormat.YELLOW + "No rider has been seated since startup.");
+        } else {
+            sender.sendMessage(TextFormat.AQUA + "Riders seated:");
+            mounts.forEach((id, count) -> sender.sendMessage(
+                    TextFormat.GRAY + "  " + id + " x" + count));
+        }
         return true;
     }
 
