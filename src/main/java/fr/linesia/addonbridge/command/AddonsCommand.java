@@ -27,7 +27,7 @@ public final class AddonsCommand {
             case "status" -> status(plugin, sender);
             case "scripts" -> scripts(plugin, sender);
             case "info" -> args.length < 2 ? false : info(plugin, sender, args[1]);
-            case "check" -> check(plugin, sender);
+            case "check" -> check(plugin, sender, args.length > 1 && "all".equalsIgnoreCase(args[1]));
             default -> false;
         };
     }
@@ -81,7 +81,7 @@ public final class AddonsCommand {
         return true;
     }
 
-    private static boolean check(AddonBridge plugin, CommandSender sender) {
+    private static boolean check(AddonBridge plugin, CommandSender sender, boolean everything) {
         PackIndex index = PackIndex.of(plugin.packs());
         sender.sendMessage(TextFormat.AQUA + "Resource packs: " + index.itemTextureCount()
                 + " item textures, " + index.geometryCount() + " geometries, "
@@ -124,16 +124,23 @@ public final class AddonsCommand {
         report(sender, "wearable items with no attachable (they equip but render nothing)",
                 missingAttachables);
         report(sender, "blocks with an unknown geometry", missingGeometry);
-        report(sender, "block textures not declared in terrain_texture.json", missingBlockTextures);
-        report(sender, "entities with no client definition (invisible in game)", invisibleEntities);
         report(sender, "textures declared but whose file is absent",
                 new java.util.ArrayList<>(index.missingTextureFiles()));
+        report(sender, "entities with no client definition, invisible in game "
+                + "(normal for a seat or another helper entity)", invisibleEntities);
+        if (everything) {
+            report(sender, "block textures resolved by the client rather than by an addon pack "
+                    + "(a vanilla texture name is expected here)", missingBlockTextures);
+        } else if (!missingBlockTextures.isEmpty()) {
+            sender.sendMessage(TextFormat.DARK_GRAY + String.valueOf(missingBlockTextures.size())
+                    + " block textures come from outside the addon packs, mostly vanilla names. "
+                    + "Use /addons check all to list them.");
+        }
 
         if (missingIcons.isEmpty() && missingAttachables.isEmpty() && missingGeometry.isEmpty()
-                && missingBlockTextures.isEmpty() && invisibleEntities.isEmpty()
                 && index.missingTextureFiles().isEmpty()) {
             sender.sendMessage(TextFormat.GREEN
-                    + "Everything the behaviour packs reference exists in the resource packs.");
+                    + "Every icon, geometry and attachable the behaviour packs reference exists.");
         }
         return true;
     }

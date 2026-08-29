@@ -9,7 +9,7 @@ description: Runs Minecraft Bedrock addons (.mcaddon / .mcpack) on PowerNukkitX,
 commands:
   addons:
     description: List and inspect the loaded addons.
-    usage: /addons <list|status|scripts|check|info>
+    usage: /addons <list|status|scripts|check [all]|info>
     permission: addonbridge.command
     aliases: [addonbridge]
 

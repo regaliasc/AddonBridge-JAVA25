@@ -47,7 +47,7 @@ On startup:
 | `/addons status` | Counters from the last load |
 | `/addons scripts` | JS engine state plus any missing `@minecraft/server` API reached |
 | `/addons info <name>` | Details for one addon: version, uuid, scripts |
-| `/addons check` | Cross checks the behavior packs against the resource packs: item icons, block textures and geometries, armor attachables, client entity definitions |
+| `/addons check` | Cross checks the behavior packs against the resource packs: item icons, geometries, armor attachables, texture files, client entity definitions. Add `all` to also list the block textures that come from vanilla rather than from an addon pack |
 
 `/addons check` exists because nothing in this pipeline fails loudly when a
 resource pack is incomplete: a missing icon key just renders as the purple and
