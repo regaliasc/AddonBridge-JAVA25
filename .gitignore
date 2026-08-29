@@ -1,0 +1,8 @@
+build/
+.gradle/
+logs/
+.idea/
+*.iml
+.DS_Store
+*.mcaddon
+*.mcpack

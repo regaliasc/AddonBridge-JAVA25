@@ -1,0 +1,19 @@
+name: AddonBridge
+main: fr.linesia.addonbridge.AddonBridge
+version: ${version}
+api: 3.0.1
+load: POSTWORLD
+author: Wyze
+description: Runs Minecraft Bedrock addons (.mcaddon / .mcpack) on PowerNukkitX, scripts included.
+
+commands:
+  addons:
+    description: List and inspect the loaded addons.
+    usage: /addons <list|status|scripts|info>
+    permission: addonbridge.command
+    aliases: [addonbridge]
+
+permissions:
+  addonbridge.command:
+    description: Access to the /addons command.
+    default: op

@@ -1,0 +1,69 @@
+plugins {
+    java
+    id("com.gradleup.shadow") version "8.3.7"
+}
+
+group = "fr.linesia"
+version = "1.0.0"
+description = "Runs Minecraft Bedrock addons on PowerNukkitX: blocks, items, entities, loot, spawn rules, AI and @minecraft/server scripts"
+
+java {
+    toolchain {
+        languageVersion.set(JavaLanguageVersion.of(21))
+    }
+}
+
+repositories {
+    mavenCentral()
+    maven("https://repo.opencollab.dev/maven-releases/")
+    maven("https://repo.opencollab.dev/maven-snapshots/")
+    maven("https://repo.powernukkitx.cn/releases")
+    maven("https://repo.powernukkitx.cn/snapshots")
+    maven("https://jitpack.io")
+}
+
+dependencies {
+    val localPnx = System.getenv("LINESIA_PNX_JAR")
+    if (localPnx != null && file(localPnx).exists()) {
+        val f = file(localPnx)
+        if (f.isDirectory) {
+            compileOnly(fileTree(f) { include("*.jar") })
+        } else {
+            compileOnly(files(localPnx))
+            val siblingLibs = f.parentFile
+            if (siblingLibs != null && siblingLibs.isDirectory) {
+                compileOnly(fileTree(siblingLibs) { include("*.jar"); exclude(f.name) })
+            }
+        }
+    } else {
+        compileOnly("org.powernukkitx:powernukkitx:3.0.1")
+    }
+
+    implementation("org.graalvm.polyglot:polyglot:24.1.1")
+    implementation("org.graalvm.polyglot:js-community:24.1.1")
+}
+
+tasks.withType<JavaCompile> {
+    options.encoding = "UTF-8"
+    options.release.set(21)
+}
+
+tasks.processResources {
+    filesMatching("plugin.yml") {
+        expand("version" to project.version)
+    }
+}
+
+tasks.jar {
+    enabled = false
+}
+
+tasks.shadowJar {
+    archiveClassifier.set("")
+    mergeServiceFiles()
+    exclude("META-INF/*.SF", "META-INF/*.DSA", "META-INF/*.RSA")
+}
+
+tasks.build {
+    dependsOn(tasks.shadowJar)
+}

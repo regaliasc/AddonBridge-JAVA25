@@ -1,0 +1,52 @@
+# AddonBridge: Bedrock addon loader for PowerNukkitX.
+#
+# Drop your .mcaddon, .mcpack or .zip files (or already extracted folders)
+# into  plugins/AddonBridge/addons/  then restart the server.
+# Everything else is automatic: extraction, resource packs sent to players,
+# items, blocks, entities, recipes, loot tables, spawn rules, AI, creative
+# groups and the @minecraft/server scripts.
+
+enabled: true
+
+# Scanned directory, relative to the plugin folder.
+addons-folder: addons
+
+# Send the addon resource packs to players on join.
+serve-resource-packs: true
+
+# Add addon items and blocks to the creative menu.
+# Only turn this off for a very large pack (thousands of items):
+# PowerNukkitX rescans the whole menu on every addition, which makes startup
+# much slower. Content stays obtainable with /give and craftable either way.
+creative-menu: true
+
+register-items: true
+register-blocks: true
+register-entities: true
+register-recipes: true
+register-creative-groups: true
+register-loot-tables: true
+register-entity-ai: true
+
+# Run the @minecraft/server scripts shipped by addons (embedded GraalJS).
+# Scripts run on the main thread, like on Bedrock.
+run-scripts: true
+
+# Forward components PowerNukkitX does not model yet straight to the client
+# (client side rendering only). Set to false if an addon breaks the client
+# on join.
+passthrough-unknown-components: true
+
+# Automatically face blocks that declare the minecraft:placement_direction
+# trait towards the player who places them.
+apply-placement-traits: true
+
+# Re-extract archives on every startup instead of trusting the cache.
+force-reextract: false
+
+# File or folder names to ignore, without extension.
+# Example: ["Free Fire Gun 1.9"]
+disabled: []
+
+# normal | verbose | quiet
+log-level: normal
