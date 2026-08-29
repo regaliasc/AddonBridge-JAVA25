@@ -150,12 +150,11 @@ public final class BlockComponents {
                     ? new CollisionBox(-8, 0, -8, 16, 16, 16).toCompoundTag()
                     : new CompoundTag().putBoolean("enabled", false);
         }
-        float[] origin = origin(value);
-        float[] size = size(value);
-        if (origin == null || size == null) {
+        float[] box = boundingBox(value);
+        if (box == null) {
             return new CollisionBox(-8, 0, -8, 16, 16, 16).toCompoundTag();
         }
-        return new CollisionBox(origin[0], origin[1], origin[2], size[0], size[1], size[2]).toCompoundTag();
+        return new CollisionBox(box[0], box[1], box[2], box[3], box[4], box[5]).toCompoundTag();
     }
 
     public static CompoundTag selectionBox(JsonElement value) {
@@ -165,12 +164,43 @@ public final class BlockComponents {
                     ? new SelectionBox(-8, 0, -8, 16, 16, 16).toCompoundTag()
                     : new CompoundTag().putBoolean("enabled", false);
         }
+        float[] box = boundingBox(value);
+        if (box == null) {
+            return new SelectionBox(-8, 0, -8, 16, 16, 16).toCompoundTag();
+        }
+        return new SelectionBox(box[0], box[1], box[2], box[3], box[4], box[5]).toCompoundTag();
+    }
+
+    public static float[] boundingBox(JsonElement value) {
+        if (value != null && value.isJsonArray()) {
+            float minX = Float.MAX_VALUE;
+            float minY = Float.MAX_VALUE;
+            float minZ = Float.MAX_VALUE;
+            float maxX = -Float.MAX_VALUE;
+            float maxY = -Float.MAX_VALUE;
+            float maxZ = -Float.MAX_VALUE;
+            boolean found = false;
+            for (JsonElement element : value.getAsJsonArray()) {
+                float[] single = boundingBox(element);
+                if (single == null) {
+                    continue;
+                }
+                found = true;
+                minX = Math.min(minX, single[0]);
+                minY = Math.min(minY, single[1]);
+                minZ = Math.min(minZ, single[2]);
+                maxX = Math.max(maxX, single[0] + single[3]);
+                maxY = Math.max(maxY, single[1] + single[4]);
+                maxZ = Math.max(maxZ, single[2] + single[5]);
+            }
+            return found ? new float[]{minX, minY, minZ, maxX - minX, maxY - minY, maxZ - minZ} : null;
+        }
         float[] origin = origin(value);
         float[] size = size(value);
         if (origin == null || size == null) {
-            return new SelectionBox(-8, 0, -8, 16, 16, 16).toCompoundTag();
+            return null;
         }
-        return new SelectionBox(origin[0], origin[1], origin[2], size[0], size[1], size[2]).toCompoundTag();
+        return new float[]{origin[0], origin[1], origin[2], size[0], size[1], size[2]};
     }
 
     public static CompoundTag transformation(JsonElement value) {

@@ -47,16 +47,29 @@ On startup:
 | `/addons status` | Counters from the last load |
 | `/addons scripts` | JS engine state plus any missing `@minecraft/server` API reached |
 | `/addons info <name>` | Details for one addon: version, uuid, scripts |
+| `/addons check` | Cross checks the behavior packs against the resource packs: item icons, block textures and geometries, armor attachables, client entity definitions |
+
+`/addons check` exists because nothing in this pipeline fails loudly when a
+resource pack is incomplete: a missing icon key just renders as the purple and
+black checkerboard, an armor with no `attachables/` entry equips but shows
+nothing on the player, and an entity with no `entity/**.json` client definition
+spawns invisible. The command names every one of them.
 
 ## What gets loaded
 
 | Behavior pack content | Status |
 |-|-|
-| `items/**.json` | Full items: icon, name, durability, damage, armor, enchantability, digger, food, fuel, block placer, shooter/throwable, cooldown, tags, repairable |
-| `blocks/**.json` | Full blocks: geometry, material instances, collision and selection boxes, integer **and string** states, permutations, tags, hardness, light, friction, map color |
+| `items/**.json` | Full items: icon, name, durability, damage, armor, enchantability, digger, food, fuel, block placer, shooter/throwable, cooldown, tags, repairable, render offsets, mining speed |
+| `items` with `minecraft:wearable` | Real armor: the slot is inferred from the enchant slot when it is missing, `minecraft:armor` merges into the protection value, and `/addons check` tells you whether the matching attachable exists |
+| `items` with `minecraft:digger` | `destroy_speeds` evaluated like the client, Molang conditions included (`"1"`, `q.any_tag(...)`, `&&`, `||`, `!`), and a harvest tier derived from the mining speed so an addon pickaxe actually drops ore |
+| `blocks/**.json` | Full blocks: geometry, material instances, collision and selection boxes (**a list of boxes becomes their union** instead of a full cube), integer **and string** states, permutations, tags, hardness, light, friction, map color |
 | `blocks` with the `minecraft:placement_direction` trait | The block faces the player who places it |
-| `entities/**.json` | Entities: health, collision box, speed, attack, families, physics, spawn egg, `/summon` |
-| `entities` with `minecraft:behavior.*` | AI translated into PowerNukkitX behaviors: roaming, melee, targeting, retaliation, fleeing, looking |
+| `entities/**.json` | Entities: health, collision box, speed, attack, families, physics, spawn egg, `/summon`, plus rideable seats, saddle, ride controls, horse jump strength, tameable, ageable, breedable, healable, home, inventory, equippable, boostable, item controllable |
+| `entities` `component_groups` and `events` | **Applied at runtime**: `add` / `remove`, `sequence`, weighted `randomize`, `trigger` chains, `run_command`, and the common filters. The active groups are saved with the entity |
+| `entities` with `minecraft:rideable` | Interacting mounts the player on the declared seat, whether the component sits in the base components or in a group an event turns on later |
+| `entities` with `minecraft:interact` | Right clicking with the declared item fires the event, plays the sound and consumes the item |
+| `entities` with `minecraft:timer`, `spawn_entity`, `despawn`, `damage_sensor`, `experience_reward` | Ticked at runtime: countdowns fire their event, spawners produce their entity, damage immunity is honoured |
+| `entities` with `minecraft:behavior.*` | AI translated into PowerNukkitX behaviors, with the route finder and controllers chosen from `minecraft:navigation.*` / `minecraft:movement.*`, so a flying or swimming mob no longer walks a ground path. Covers roaming, melee and ranged attack, targeting by **family**, retaliation, fleeing, panic, tempt, breeding, following, looking, hovering |
 | `loot_tables/**.json` | Block and entity drops: pools, rolls, weights, `set_count`, `set_damage`, `set_data`, `enchant_randomly`, `looting_enchant`, `specific_enchants`, and the `killed_by_player`, `random_chance`, `match_tool` conditions |
 | `spawn_rules/**.json` | Natural spawning: surface, underground, underwater, brightness, height, biome, density, herd size, weight |
 | `recipes/**.json` | `recipe_shaped`, `recipe_shapeless`, `recipe_furnace` |
@@ -81,14 +94,15 @@ The implemented API covers the core of `@minecraft/server`:
 |-|-|
 | `world` | `getDimension`, `getAllPlayers`, `getEntity`, `sendMessage`, `getAbsoluteTime`, `getTimeOfDay`/`setTimeOfDay`, `getDay`, dynamic properties, `beforeEvents`/`afterEvents`, `scoreboard` (read) |
 | `system` | `run`, `runTimeout`, `runInterval`, `runJob` (generators, sliced per tick), `clearRun`, `currentTick`, `waitTicks`, `beforeEvents.startup` |
-| `Dimension` | `getBlock`, `getTopmostBlock`, `setBlockType`, `setBlockPermutation`, `spawnEntity`, `spawnItem`, `getEntities`/`getPlayers` with filters, `runCommand(Async)`, `createExplosion`, `playSound` |
-| `Entity` / `Player` | Position, rotation, velocity, `teleport`, `getComponent`, effects, tags, `applyDamage`, `kill`, `runCommand`, dynamic properties, `nameTag`, `onScreenDisplay`, game mode, XP, `getBlockFromViewDirection` |
+| `Dimension` | `getBlock`, `getTopmostBlock`, `setBlockType`, `setBlockPermutation`, `spawnEntity`, `spawnItem`, `getEntities`/`getPlayers` with the full filter set (`type`, `families`, `tags`, their `exclude*` counterparts, `minDistance`/`maxDistance`, `closest`/`farthest`), `runCommand(Async)`, `createExplosion`, `playSound` |
+| `Entity` / `Player` | Position, rotation, velocity, `teleport`, `getComponent`, `getComponents`, `triggerEvent`, effects, tags, `applyDamage`, `kill`, `runCommand`, dynamic properties, `nameTag`, `onScreenDisplay`, game mode, XP, `getBlockFromViewDirection`, `playSound`, `playMusic` |
 | `Block` | `typeId`, `permutation`, `setType`, `setPermutation`, `above`/`below`/`north`/`offset`, `getComponent("inventory")`, tags |
 | `BlockPermutation` | `resolve`, `getState`, `withState`, `getAllStates`, `matches`, `clone`, `getItemStack` |
 | `ItemStack` | Constructor, `typeId`, `amount`, `nameTag`, `getLore`/`setLore`, `clone`, `getComponent` |
-| Components | `health`, `inventory` with `Container` and `ContainerSlot`, `equippable`, `movement`, `durability` |
-| Events | `playerSpawn`, `playerJoin`, `playerLeave`, `playerBreakBlock`, `playerPlaceBlock`, `playerInteractWithBlock`, `playerInteractWithEntity`, `itemUse`, `entityHurt`, `entityHitEntity`, `entityDie`, `chatSend`. The `beforeEvents` variants are **cancellable** |
-| Custom components | `blockComponentRegistry` and `itemComponentRegistry`: `onPlayerInteract`, `onPlace`, `onPlayerDestroy`, `onStepOn`, `onUse` |
+| Components | `health`, `inventory` with `Container` and `ContainerSlot`, `equippable`, `movement`, `durability`, `rideable` (`getRiders`, `addRider`, `ejectRider(s)`, seats), `type_family`, `variant`, `mark_variant`, `scale`, `tameable`, `is_baby`, `onfire`, `leashable` |
+| Events | `playerSpawn`, `playerJoin`, `playerLeave`, `playerBreakBlock`, `playerPlaceBlock`, `playerInteractWithBlock`, `playerInteractWithEntity`, `itemUse`, `entityHurt`, `entityHitEntity`, `entityDie`, `entitySpawn`, `projectileHitBlock`, `projectileHitEntity`, `scriptEventReceive`, `chatSend`. The `beforeEvents` variants are **cancellable** |
+| Custom components | `blockComponentRegistry` and `itemComponentRegistry`: `onPlayerInteract`, `onPlace`, `onPlayerDestroy` / `onBreak`, `onStepOn`, `onStepOff`, `onEntityFallOn`, `onTick`, `onRandomTick`, `onUse`, `onUseOn`, `onMineBlock`, `onHitEntity` |
+| Sounds | `playSound` on `world`, `Dimension` and `Player` sends the name straight to the client, so a sound declared in the addon `sound_definitions.json` plays like any vanilla one |
 | `@minecraft/server-ui` | `ActionFormData`, `MessageFormData`, `ModalFormData` mapped onto PowerNukkitX forms |
 
 The API is not exhaustive. **When a script reaches an unimplemented method,
@@ -99,10 +113,11 @@ add for a given addon.
 ### What is not loaded
 
 - `trading/`, `dialogue/`, server side `animation_controllers`.
-- Entity `component_groups` and `events` (`minecraft:entity_spawned`, adding or
-  removing groups): base components are read, transitions are not.
-- Complex AI behaviors: riding, breeding, taming, flying, swimming. Common
-  ground behaviors are translated.
+- Molang beyond what the digger conditions and entity filters need: no full
+  expression engine, so a `permutations` condition still reaches the client as
+  written rather than being evaluated server side.
+- `minecraft:transformation`, `minecraft:environment_sensor` and
+  `minecraft:boss` are read but not acted on.
 - Vanilla entity overrides (`minecraft:zombie` and friends) are ignored.
 - An **obfuscated** addon loads and runs, but resolves API names dynamically,
   which is where `/addons scripts` helps most.
@@ -129,6 +144,16 @@ skipped: that is the block item, already created when the block was registered.
 | `force-reextract` | `false` | Re-extract archives on every startup |
 | `disabled` | `[]` | File or folder names to ignore, without extension |
 | `log-level` | `normal` | `quiet`, `normal` or `verbose` |
+
+### Creative menu ordering
+
+Addon items and blocks are registered **sorted by creative category and group**.
+PowerNukkitX appends every custom entry to the end of the creative list while
+tagging it with its own group index, and a Bedrock client only draws a group as
+a group when its entries are next to each other. Registering pack by pack
+therefore produced one axe, then one helmet, then one pickaxe, and so on: a
+large addon turned the creative menu into an unsorted wall. Sorting first keeps
+each group in one block.
 
 ### `creative-menu` and very large addons
 

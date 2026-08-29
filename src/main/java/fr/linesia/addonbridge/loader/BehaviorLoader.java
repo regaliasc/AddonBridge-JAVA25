@@ -21,10 +21,15 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.stream.Stream;
 
 public final class BehaviorLoader {
+
+    private static final List<String> CATEGORY_ORDER =
+            List.of("construction", "nature", "equipment", "items", "none", "commands");
 
     private final Plugin plugin;
     private final ClassFactory classes;
@@ -32,6 +37,8 @@ public final class BehaviorLoader {
     private final LoadReport report;
     private final LoadOptions options;
     private final EnumStates enums;
+    private final List<BlockSpec> blocks = new ArrayList<>();
+    private final List<ItemSpec> items = new ArrayList<>();
     private int creativeBudget;
     private int creativeSkipped;
 
@@ -62,44 +69,13 @@ public final class BehaviorLoader {
         return options.withoutCreativeMenu();
     }
 
-    public void loadItems(AddonPack pack) {
-        for (Path file : jsonFiles(pack.root().resolve("items"))) {
-            JsonObject root = read(file);
-            if (root == null) {
-                continue;
-            }
-            ItemSpec spec = ItemSpec.parse(pack.source(), root, creativeAware());
-            if (spec == null) {
-                continue;
-            }
-            if (AddonRegistry.hasBlock(spec.identifier())) {
-                log.detail("Item backed by a block of the same identifier, skipped: " + spec.identifier());
-                continue;
-            }
-            if (AddonRegistry.hasItem(spec.identifier())) {
-                log.detail("Item already defined, skipped: " + spec.identifier());
-                continue;
-            }
-            try {
-                AddonRegistry.putItem(spec);
-                Class<? extends Item> generated = classes.itemClass(spec.identifier());
-                Registries.ITEM.registerCustomItem(plugin, generated);
-                report.addItem();
-                report.warnAll(spec.warnings());
-            } catch (Throwable e) {
-                report.addFailure();
-                log.warn("Item not registered: " + spec.identifier(), e);
-            }
-        }
-    }
-
-    public void loadBlocks(AddonPack pack) {
+    public void collectBlocks(AddonPack pack) {
         for (Path file : jsonFiles(pack.root().resolve("blocks"))) {
             JsonObject root = read(file);
             if (root == null) {
                 continue;
             }
-            BlockSpec spec = BlockSpec.parse(pack.source(), root, creativeAware(), enums);
+            BlockSpec spec = BlockSpec.parse(pack.source(), root, options, enums);
             if (spec == null) {
                 continue;
             }
@@ -107,16 +83,84 @@ public final class BehaviorLoader {
                 log.detail("Block already defined, skipped: " + spec.identifier());
                 continue;
             }
-            try {
-                AddonRegistry.putBlock(spec);
-                Class<? extends Block> generated = classes.blockClass(spec.identifier());
-                Registries.BLOCK.registerCustomBlock(plugin, generated);
-                report.addBlock();
-                report.warnAll(spec.warnings());
-            } catch (Throwable e) {
-                report.addFailure();
-                log.warn("Block not registered: " + spec.identifier(), e);
+            AddonRegistry.putBlock(spec);
+            blocks.add(spec);
+        }
+    }
+
+    public void collectItems(AddonPack pack) {
+        for (Path file : jsonFiles(pack.root().resolve("items"))) {
+            JsonObject root = read(file);
+            if (root == null) {
+                continue;
             }
+            ItemSpec spec = ItemSpec.parse(pack.source(), root, options);
+            if (spec == null) {
+                continue;
+            }
+            if (AddonRegistry.hasItem(spec.identifier())) {
+                log.detail("Item already defined, skipped: " + spec.identifier());
+                continue;
+            }
+            if (AddonRegistry.hasBlock(spec.identifier())) {
+                log.detail("Item backed by a block of the same identifier, skipped: "
+                        + spec.identifier());
+                continue;
+            }
+            AddonRegistry.putItem(spec);
+            items.add(spec);
+        }
+    }
+
+    public void commit() {
+        blocks.sort(creativeOrder(BlockSpec::creativeCategory, BlockSpec::creativeGroup));
+        for (BlockSpec spec : blocks) {
+            registerBlock(spec);
+        }
+        items.sort(creativeOrder(ItemSpec::creativeCategory, ItemSpec::creativeGroup));
+        for (ItemSpec spec : items) {
+            registerItem(spec);
+        }
+        blocks.clear();
+        items.clear();
+    }
+
+    private static <T> Comparator<T> creativeOrder(
+            java.util.function.Function<T, String> category,
+            java.util.function.Function<T, String> group) {
+        return Comparator
+                .<T>comparingInt(spec -> categoryRank(category.apply(spec)))
+                .thenComparing(spec -> group.apply(spec).toLowerCase(Locale.ROOT));
+    }
+
+    private static int categoryRank(String category) {
+        int index = CATEGORY_ORDER.indexOf(category == null ? "items" : category.toLowerCase(Locale.ROOT));
+        return index < 0 ? CATEGORY_ORDER.size() : index;
+    }
+
+    private void registerBlock(BlockSpec spec) {
+        try {
+            spec.applyOptions(creativeAware());
+            Class<? extends Block> generated = classes.blockClass(spec.identifier());
+            Registries.BLOCK.registerCustomBlock(plugin, generated);
+            report.addBlock();
+            report.warnAll(spec.warnings());
+        } catch (Throwable e) {
+            report.addFailure();
+            log.warn("Block not registered: " + spec.identifier(), e);
+        }
+    }
+
+    private void registerItem(ItemSpec spec) {
+        try {
+            spec.applyOptions(creativeAware());
+            Class<? extends Item> generated = classes.itemClass(spec.identifier());
+            Registries.ITEM.registerCustomItem(plugin, generated);
+            report.addItem();
+            report.warnAll(spec.warnings());
+        } catch (Throwable e) {
+            report.addFailure();
+            log.warn("Item not registered: " + spec.identifier(), e);
         }
     }
 

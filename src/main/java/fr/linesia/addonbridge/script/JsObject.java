@@ -21,6 +21,11 @@ public abstract class JsObject implements ProxyObject {
     private final Map<String, Consumer<Value>> setters = new LinkedHashMap<>();
     private final Map<String, Object> extras = new LinkedHashMap<>();
 
+    public static JsObject empty() {
+        return new JsObject() {
+        };
+    }
+
     protected void read(String name, Supplier<Object> getter) {
         getters.put(name, getter);
     }

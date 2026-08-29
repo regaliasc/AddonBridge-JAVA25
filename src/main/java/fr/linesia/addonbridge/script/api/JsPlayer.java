@@ -5,7 +5,6 @@ import fr.linesia.addonbridge.script.JsObject;
 import fr.linesia.addonbridge.script.ScriptRuntime;
 import org.graalvm.polyglot.Value;
 import org.powernukkitx.Player;
-import org.powernukkitx.level.Sound;
 import org.cloudburstmc.protocol.bedrock.packet.SetTitlePacket;
 
 import java.util.Arrays;
@@ -41,15 +40,21 @@ public final class JsPlayer extends JsEntity {
             }
         });
         action("playSound", arguments -> {
-            String id = Js.string(Js.arg(arguments, 0), null);
-            if (id == null) {
-                return;
+            Value options = Js.arg(arguments, 1);
+            JsSound.playTo(player, JsSound.location(options, player.getPosition()),
+                    Js.string(Js.arg(arguments, 0), null), options);
+        });
+        action("playMusic", arguments -> {
+            String track = Js.string(Js.arg(arguments, 0), null);
+            if (track != null) {
+                player.getLevel().playMusic(track);
             }
-            try {
-                player.getLevel().addSound(player.getPosition(),
-                        Sound.valueOf(id.replace('.', '_').toUpperCase(Locale.ROOT)));
-            } catch (IllegalArgumentException ignored) {
-                ScriptRuntime.dispatch(player, "playsound " + id + " @s");
+        });
+        action("stopMusic", arguments -> player.getLevel().stopMusic());
+        action("queueMusic", arguments -> {
+            String track = Js.string(Js.arg(arguments, 0), null);
+            if (track != null) {
+                player.getLevel().playMusic(track);
             }
         });
         action("addExperience", arguments -> player.addExperience(Js.integer(Js.arg(arguments, 0), 0)));

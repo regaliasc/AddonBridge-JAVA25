@@ -9,6 +9,8 @@ import org.powernukkitx.item.Item;
 import org.powernukkitx.item.customitem.CustomItem;
 import org.powernukkitx.item.customitem.CustomItemDefinition;
 import org.powernukkitx.item.customitem.data.CreativeCategory;
+import org.powernukkitx.item.customitem.data.Offset;
+import org.powernukkitx.item.customitem.data.RenderOffsets;
 import org.powernukkitx.item.utils.RepairEntry;
 import org.powernukkitx.item.utils.ShooterAmmo;
 import org.powernukkitx.nbt.tag.CompoundTag;
@@ -45,13 +47,17 @@ public final class ItemSpec {
             "minecraft:fuel",
             "minecraft:block_placer",
             "minecraft:shooter",
-            "minecraft:throwable");
+            "minecraft:throwable",
+            "minecraft:armor",
+            "minecraft:render_offsets",
+            "minecraft:mining_speed",
+            "minecraft:creative_category");
 
     private final String source;
     private final String identifier;
     private final JsonObject description;
     private final JsonObject components;
-    private final LoadOptions options;
+    private LoadOptions options;
     private final List<String> warnings = new ArrayList<>();
 
     private ItemSpec(String source, String identifier, JsonObject description, JsonObject components,
@@ -76,6 +82,10 @@ public final class ItemSpec {
         JsonObject components = Json.obj(item, "components");
         return new ItemSpec(source, identifier, description,
                 components == null ? new JsonObject() : components, options);
+    }
+
+    public void applyOptions(LoadOptions options) {
+        this.options = options;
     }
 
     public String identifier() {
@@ -116,6 +126,40 @@ public final class ItemSpec {
         return Components.asString(components.get("minecraft:display_name"));
     }
 
+    public String creativeCategory() {
+        JsonObject menu = Json.obj(description, "menu_category");
+        String category = Json.string(menu, "category", null);
+        if (category == null) {
+            JsonObject legacy = Json.obj(components, "minecraft:creative_category");
+            category = legacy == null ? null : Json.string(legacy, "category", null);
+        }
+        return category == null ? "items" : category;
+    }
+
+    public String creativeGroup() {
+        JsonObject menu = Json.obj(description, "menu_category");
+        String group = Json.string(menu, "group", null);
+        if (group == null) {
+            JsonObject legacy = Json.obj(components, "minecraft:creative_category");
+            group = legacy == null ? null : Json.string(legacy, "group", null);
+        }
+        return group == null ? "" : group;
+    }
+
+    public String icon() {
+        return Components.texture(components.get("minecraft:icon"));
+    }
+
+    public String wearableSlot() {
+        JsonObject wearable = Json.obj(components, "minecraft:wearable");
+        String slot = wearable == null ? null : Json.string(wearable, "slot", null);
+        return slot != null ? slot : armorSlotFromEnchantable();
+    }
+
+    public JsonObject digger() {
+        return Json.obj(components, "minecraft:digger");
+    }
+
     public <T extends Item & CustomItem> CustomItemDefinition build(T item) {
         CustomItemDefinition.SimpleBuilder builder = CustomItemDefinition.simpleBuilder(item);
         applyMenuCategory(builder);
@@ -129,10 +173,10 @@ public final class ItemSpec {
             return;
         }
         JsonObject menu = Json.obj(description, "menu_category");
-        CreativeCategory category = Components.category(Json.string(menu, "category", null));
+        CreativeCategory category = Components.category(creativeCategory());
         safe("menu_category", () -> builder.creativeCategory(category == null ? CreativeCategory.ITEMS : category));
-        String group = Json.string(menu, "group", null);
-        if (group != null && !group.isBlank()) {
+        String group = creativeGroup();
+        if (!group.isBlank()) {
             safe("menu_category.group", () -> builder.creativeGroup(group));
         }
         Boolean hidden = Json.bool(menu, "is_hidden_in_commands");
@@ -174,6 +218,8 @@ public final class ItemSpec {
         applyBlockPlacer(builder);
         applyShooter(builder);
         applyThrowable(builder);
+        applyRenderOffsets(builder);
+        applyMiningSpeed(builder);
     }
 
     private void applyDurability(CustomItemDefinition.SimpleBuilder builder) {
@@ -209,17 +255,86 @@ public final class ItemSpec {
 
     private void applyWearable(CustomItemDefinition.SimpleBuilder builder) {
         JsonObject wearable = Json.obj(components, "minecraft:wearable");
-        if (wearable == null) {
+        JsonObject armor = Json.obj(components, "minecraft:armor");
+        if (wearable == null && armor == null) {
             return;
         }
-        String slot = Json.string(wearable, "slot", null);
+        String slot = wearable == null ? null : Json.string(wearable, "slot", null);
+        if (slot == null) {
+            slot = armorSlotFromEnchantable();
+        }
         if (slot == null) {
             return;
         }
-        Integer protection = Json.integer(wearable, "protection");
-        Boolean hides = Json.bool(wearable, "hides_player_location");
-        safe("wearable", () -> builder.wearable(slot, protection == null ? 0 : protection,
-                hides != null && hides));
+        Integer protection = wearable == null ? null : Json.integer(wearable, "protection");
+        if (protection == null && armor != null) {
+            protection = Json.integer(armor, "protection");
+        }
+        Boolean hides = wearable == null ? null : Json.bool(wearable, "hides_player_location");
+        String resolved = slot;
+        int points = protection == null ? 0 : protection;
+        safe("wearable", () -> builder.wearable(resolved, points, hides != null && hides));
+    }
+
+    private String armorSlotFromEnchantable() {
+        JsonObject enchantable = Json.obj(components, "minecraft:enchantable");
+        String slot = enchantable == null ? null : Json.string(enchantable, "slot", null);
+        if (slot == null) {
+            return null;
+        }
+        return switch (slot.trim().toLowerCase(java.util.Locale.ROOT)) {
+            case "armor_head", "cosmetic_head", "head", "helmet" -> "slot.armor.head";
+            case "armor_torso", "chestplate", "torso" -> "slot.armor.chest";
+            case "armor_legs", "leggings" -> "slot.armor.legs";
+            case "armor_feet", "boots" -> "slot.armor.feet";
+            default -> null;
+        };
+    }
+
+    private void applyRenderOffsets(CustomItemDefinition.SimpleBuilder builder) {
+        JsonObject offsets = Json.obj(components, "minecraft:render_offsets");
+        if (offsets == null) {
+            return;
+        }
+        JsonObject main = Json.obj(offsets, "main_hand");
+        JsonObject off = Json.obj(offsets, "off_hand");
+        Offset mainFirst = offsetOf(main, "first_person");
+        Offset mainThird = offsetOf(main, "third_person");
+        Offset offFirst = offsetOf(off, "first_person");
+        Offset offThird = offsetOf(off, "third_person");
+        if (mainFirst == null && mainThird == null && offFirst == null && offThird == null) {
+            return;
+        }
+        safe("render_offsets", () -> builder.renderOffsets(
+                new RenderOffsets(mainFirst, mainThird, offFirst, offThird)));
+    }
+
+    private static Offset offsetOf(JsonObject hand, String view) {
+        JsonObject source = hand == null ? null : Json.obj(hand, view);
+        if (source == null) {
+            return null;
+        }
+        Offset offset = Offset.builder();
+        float[] position = Json.floats(source.get("position"), 3);
+        float[] rotation = Json.floats(source.get("rotation"), 3);
+        float[] scale = Json.floats(source.get("scale"), 3);
+        if (position != null) {
+            offset.position(position[0], position[1], position[2]);
+        }
+        if (rotation != null) {
+            offset.rotation(rotation[0], rotation[1], rotation[2]);
+        }
+        if (scale != null) {
+            offset.scale(scale[0], scale[1], scale[2]);
+        }
+        return position == null && rotation == null && scale == null ? null : offset;
+    }
+
+    private void applyMiningSpeed(CustomItemDefinition.SimpleBuilder builder) {
+        Float speed = Components.asFloat(components.get("minecraft:mining_speed"));
+        if (speed != null && speed > 0) {
+            safe("mining_speed", () -> builder.miningSpeed(speed));
+        }
     }
 
     private void applyFlags(CustomItemDefinition.SimpleBuilder builder) {

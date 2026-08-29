@@ -5,7 +5,10 @@ import fr.linesia.addonbridge.script.JsArray;
 import fr.linesia.addonbridge.script.JsObject;
 import fr.linesia.addonbridge.script.ScriptEvents;
 import fr.linesia.addonbridge.script.ScriptRuntime;
+import org.graalvm.polyglot.Value;
+import org.powernukkitx.Player;
 import org.powernukkitx.Server;
+import org.powernukkitx.math.Vector3;
 import org.powernukkitx.level.Level;
 
 import java.util.ArrayList;
@@ -65,10 +68,29 @@ public final class JsWorld extends JsObject {
         action("setDefaultSpawnLocation", arguments -> {
         });
         action("playSound", arguments -> {
+            Vector3 position = Js.vector(Js.arg(arguments, 1));
+            String id = Js.string(Js.arg(arguments, 0), null);
+            Value options = Js.arg(arguments, 2);
+            if (position != null) {
+                JsSound.play(Server.getInstance().getDefaultLevel(), position, id, options);
+                return;
+            }
+            for (Player player : Server.getInstance().getOnlinePlayers().values()) {
+                JsSound.playTo(player, player.getPosition(), id, options);
+            }
         });
         action("playMusic", arguments -> {
+            String track = Js.string(Js.arg(arguments, 0), null);
+            Level level = Server.getInstance().getDefaultLevel();
+            if (track != null && level != null) {
+                level.playMusic(track);
+            }
         });
         action("stopMusic", arguments -> {
+            Level level = Server.getInstance().getDefaultLevel();
+            if (level != null) {
+                level.stopMusic();
+            }
         });
 
         call("getDynamicProperty", arguments ->

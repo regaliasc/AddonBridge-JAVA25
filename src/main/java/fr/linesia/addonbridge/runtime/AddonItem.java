@@ -3,11 +3,14 @@ package fr.linesia.addonbridge.runtime;
 import fr.linesia.addonbridge.script.ScriptRuntime;
 import fr.linesia.addonbridge.spec.ItemSpec;
 import org.powernukkitx.Player;
+import org.powernukkitx.block.Block;
+import org.powernukkitx.entity.Entity;
 import org.powernukkitx.item.Item;
 import org.powernukkitx.item.customitem.CustomItem;
 import org.powernukkitx.item.customitem.CustomItemDefinition;
 import org.powernukkitx.math.Vector3;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 public class AddonItem extends Item implements CustomItem {
 
@@ -21,17 +24,70 @@ public class AddonItem extends Item implements CustomItem {
     }
 
     @Override
+    public Integer getDiggerSpeed(@Nullable Block block) {
+        DiggerRules rules = AddonRegistry.digger(getId());
+        Integer speed = rules == null ? null : rules.speedFor(block);
+        return speed != null ? speed : super.getDiggerSpeed(block);
+    }
+
+    @Override
+    public int getTier() {
+        DiggerRules rules = AddonRegistry.digger(getId());
+        return rules == null ? super.getTier() : rules.tier();
+    }
+
+    @Override
     public boolean onClickAir(Player player, Vector3 directionVector) {
-        return dispatchUse(player) || super.onClickAir(player, directionVector);
+        boolean base = super.onClickAir(player, directionVector);
+        return dispatchUse(player) || base;
     }
 
     @Override
     public boolean onUse(Player player, int ticksUsed) {
-        return dispatchUse(player) || super.onUse(player, ticksUsed);
+        boolean base = super.onUse(player, ticksUsed);
+        return dispatchUse(player) || base;
+    }
+
+    @Override
+    public boolean useOn(Block block) {
+        boolean handled = dispatchBlockComponents(block);
+        return super.useOn(block) || handled;
+    }
+
+    @Override
+    public boolean useOn(Entity entity) {
+        boolean handled = dispatchEntityComponents(entity);
+        return super.useOn(entity) || handled;
+    }
+
+    private boolean dispatchBlockComponents(Block block) {
+        ItemSpec spec = AddonRegistry.item(getId());
+        ScriptRuntime runtime = ScriptRuntime.active();
+        if (spec == null || runtime == null || block == null) {
+            return false;
+        }
+        boolean handled = false;
+        for (String component : spec.customComponents()) {
+            handled |= runtime.components().onMineBlock(component, this, block);
+        }
+        return handled;
+    }
+
+    private boolean dispatchEntityComponents(Entity target) {
+        ItemSpec spec = AddonRegistry.item(getId());
+        ScriptRuntime runtime = ScriptRuntime.active();
+        if (spec == null || runtime == null || target == null) {
+            return false;
+        }
+        boolean handled = false;
+        for (String component : spec.customComponents()) {
+            handled |= runtime.components().onHitEntity(component, this, target);
+        }
+        return handled;
     }
 
     private boolean dispatchUse(Player player) {
-        ItemSpec spec = fr.linesia.addonbridge.runtime.AddonRegistry.item(getId());
+        ItemSpec spec = AddonRegistry.item(getId());
         if (spec == null || player == null) {
             return false;
         }

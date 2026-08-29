@@ -2,6 +2,11 @@ package fr.linesia.addonbridge.command;
 
 import fr.linesia.addonbridge.AddonBridge;
 import fr.linesia.addonbridge.pack.AddonPack;
+import fr.linesia.addonbridge.pack.PackIndex;
+import fr.linesia.addonbridge.runtime.AddonRegistry;
+import fr.linesia.addonbridge.spec.BlockSpec;
+import fr.linesia.addonbridge.spec.EntitySpec;
+import fr.linesia.addonbridge.spec.ItemSpec;
 import org.powernukkitx.command.CommandSender;
 import org.powernukkitx.utils.TextFormat;
 
@@ -22,6 +27,7 @@ public final class AddonsCommand {
             case "status" -> status(plugin, sender);
             case "scripts" -> scripts(plugin, sender);
             case "info" -> args.length < 2 ? false : info(plugin, sender, args[1]);
+            case "check" -> check(plugin, sender);
             default -> false;
         };
     }
@@ -73,6 +79,76 @@ public final class AddonsCommand {
             }
         }
         return true;
+    }
+
+    private static boolean check(AddonBridge plugin, CommandSender sender) {
+        PackIndex index = PackIndex.of(plugin.packs());
+        sender.sendMessage(TextFormat.AQUA + "Resource packs: " + index.itemTextureCount()
+                + " item textures, " + index.geometryCount() + " geometries, "
+                + index.attachableCount() + " attachables, " + index.clientEntityCount()
+                + " client entities, " + index.soundCount() + " sounds.");
+
+        List<String> missingIcons = new java.util.ArrayList<>();
+        List<String> missingAttachables = new java.util.ArrayList<>();
+        for (ItemSpec spec : AddonRegistry.items()) {
+            String icon = spec.icon();
+            if (icon != null && !index.hasItemTexture(icon) && !index.hasTerrainTexture(icon)) {
+                missingIcons.add(spec.identifier() + " -> " + icon);
+            }
+            if (spec.wearableSlot() != null && !index.hasAttachable(spec.identifier())) {
+                missingAttachables.add(spec.identifier());
+            }
+        }
+        List<String> missingGeometry = new java.util.ArrayList<>();
+        List<String> missingBlockTextures = new java.util.ArrayList<>();
+        for (BlockSpec spec : AddonRegistry.blocks()) {
+            String geometry = spec.geometry();
+            if (geometry != null && !geometry.equals("minecraft:geometry.full_block")
+                    && !index.hasGeometry(geometry)) {
+                missingGeometry.add(spec.identifier() + " -> " + geometry);
+            }
+            for (String texture : spec.materialTextures()) {
+                if (!index.hasTerrainTexture(texture) && !index.hasItemTexture(texture)) {
+                    missingBlockTextures.add(spec.identifier() + " -> " + texture);
+                }
+            }
+        }
+        List<String> invisibleEntities = new java.util.ArrayList<>();
+        for (EntitySpec spec : AddonRegistry.entities()) {
+            if (!index.hasClientEntity(spec.identifier())) {
+                invisibleEntities.add(spec.identifier());
+            }
+        }
+
+        report(sender, "item icons with no texture in any resource pack", missingIcons);
+        report(sender, "wearable items with no attachable (they equip but render nothing)",
+                missingAttachables);
+        report(sender, "blocks with an unknown geometry", missingGeometry);
+        report(sender, "block textures not declared in terrain_texture.json", missingBlockTextures);
+        report(sender, "entities with no client definition (invisible in game)", invisibleEntities);
+        report(sender, "textures declared but whose file is absent",
+                new java.util.ArrayList<>(index.missingTextureFiles()));
+
+        if (missingIcons.isEmpty() && missingAttachables.isEmpty() && missingGeometry.isEmpty()
+                && missingBlockTextures.isEmpty() && invisibleEntities.isEmpty()
+                && index.missingTextureFiles().isEmpty()) {
+            sender.sendMessage(TextFormat.GREEN
+                    + "Everything the behaviour packs reference exists in the resource packs.");
+        }
+        return true;
+    }
+
+    private static void report(CommandSender sender, String label, List<String> entries) {
+        if (entries.isEmpty()) {
+            return;
+        }
+        sender.sendMessage(TextFormat.YELLOW + String.valueOf(entries.size()) + " " + label + ":");
+        for (String entry : entries.subList(0, Math.min(12, entries.size()))) {
+            sender.sendMessage(TextFormat.GRAY + "  - " + entry);
+        }
+        if (entries.size() > 12) {
+            sender.sendMessage(TextFormat.DARK_GRAY + "  ... and " + (entries.size() - 12) + " more.");
+        }
     }
 
     private static boolean info(AddonBridge plugin, CommandSender sender, String name) {

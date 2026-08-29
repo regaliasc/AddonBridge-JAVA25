@@ -62,7 +62,7 @@ public final class BlockSpec {
     private final JsonObject description;
     private final JsonObject components;
     private final JsonArray permutations;
-    private final LoadOptions options;
+    private LoadOptions options;
     private final boolean facesPlacer;
     private final BlockProperties properties;
     private final List<String> blockTags;
@@ -193,6 +193,20 @@ public final class BlockSpec {
         return facesPlacer;
     }
 
+    public void applyOptions(LoadOptions options) {
+        this.options = options;
+    }
+
+    public String creativeCategory() {
+        String category = Json.string(Json.obj(description, "menu_category"), "category", null);
+        return category == null ? "construction" : category;
+    }
+
+    public String creativeGroup() {
+        String group = Json.string(Json.obj(description, "menu_category"), "group", null);
+        return group == null ? "" : group;
+    }
+
     public String identifier() {
         return identifier;
     }
@@ -230,6 +244,31 @@ public final class BlockSpec {
             }
         }
         return names;
+    }
+
+    public String geometry() {
+        JsonElement value = components.get("minecraft:geometry");
+        String direct = Components.asString(value);
+        if (direct != null) {
+            return direct;
+        }
+        return value != null && value.isJsonObject()
+                ? Json.string(value.getAsJsonObject(), "identifier", null) : null;
+    }
+
+    public List<String> materialTextures() {
+        List<String> textures = new ArrayList<>();
+        JsonObject materials = Json.obj(components, "minecraft:material_instances");
+        for (Map.Entry<String, JsonElement> entry : Json.entries(materials)) {
+            if (!entry.getValue().isJsonObject()) {
+                continue;
+            }
+            String texture = Json.string(entry.getValue().getAsJsonObject(), "texture", null);
+            if (texture != null && !textures.contains(texture)) {
+                textures.add(texture);
+            }
+        }
+        return textures;
     }
 
     public String lootTable() {

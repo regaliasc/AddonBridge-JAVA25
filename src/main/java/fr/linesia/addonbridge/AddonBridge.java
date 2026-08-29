@@ -148,21 +148,27 @@ public class AddonBridge extends PluginBase {
                 loot.load(pack);
             }
         }
+
+        for (AddonPack pack : packs) {
+            if (pack.isBehaviorPack()) {
+                log.detail("Behavior pack: " + pack.name());
+                if (withBlocks) {
+                    behaviors.collectBlocks(pack);
+                }
+            }
+        }
         for (AddonPack pack : packs) {
             if (!pack.isBehaviorPack()) {
                 continue;
             }
-            log.detail("Behavior pack: " + pack.name());
-            if (withBlocks) {
-                behaviors.loadBlocks(pack);
-            }
             if (withItems) {
-                behaviors.loadItems(pack);
+                behaviors.collectItems(pack);
             }
             if (withEntities) {
                 behaviors.loadEntities(pack);
             }
         }
+        behaviors.commit();
         for (AddonPack pack : packs) {
             if (!pack.isBehaviorPack()) {
                 continue;

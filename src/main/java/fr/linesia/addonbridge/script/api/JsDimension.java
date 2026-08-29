@@ -11,7 +11,6 @@ import org.powernukkitx.entity.Entity;
 import org.powernukkitx.item.Item;
 import org.powernukkitx.level.Level;
 import org.powernukkitx.level.Position;
-import org.powernukkitx.level.Sound;
 import org.powernukkitx.math.AxisAlignedBB;
 import org.powernukkitx.math.SimpleAxisAlignedBB;
 import org.powernukkitx.math.Vector3;
@@ -138,19 +137,8 @@ public final class JsDimension extends JsObject {
                         Position.fromObject(position, level), radius, (Entity) null).explodeB();
             }
         });
-        action("playSound", arguments -> {
-            String id = Js.string(Js.arg(arguments, 0), null);
-            Vector3 position = Js.vector(Js.arg(arguments, 1));
-            if (id == null || position == null) {
-                return;
-            }
-            try {
-                level.addSound(position, Sound.valueOf(id.replace('.', '_').toUpperCase(Locale.ROOT)));
-            } catch (IllegalArgumentException ignored) {
-                ScriptRuntime.dispatchConsole("playsound " + id + " @a "
-                        + position.x + " " + position.y + " " + position.z);
-            }
-        });
+        action("playSound", arguments -> JsSound.play(level, Js.vector(Js.arg(arguments, 1)),
+                Js.string(Js.arg(arguments, 0), null), Js.arg(arguments, 2)));
         action("fillBlocks", arguments -> {
         });
         action("spawnParticle", arguments -> {
@@ -170,20 +158,25 @@ public final class JsDimension extends JsObject {
         if (!Js.present(options) || !options.hasMembers()) {
             return source;
         }
-        List<Entity> matched = new ArrayList<>();
-        Value typeValue = options.getMember("type");
-        Value nameValue = options.getMember("name");
-        Value tagsValue = options.getMember("tags");
-        Value locationValue = options.getMember("location");
-        Value maxDistanceValue = options.getMember("maxDistance");
-        String type = typeValue == null || typeValue.isNull() ? null : typeValue.asString();
-        String name = nameValue == null || nameValue.isNull() ? null : nameValue.asString();
-        Vector3 origin = locationValue == null ? null : Js.vector(locationValue);
-        double maxDistance = maxDistanceValue != null && maxDistanceValue.isNumber()
-                ? maxDistanceValue.asDouble() : -1;
+        String type = member(options, "type");
+        String name = member(options, "name");
+        Vector3 origin = Js.vector(options.getMember("location"));
+        double maxDistance = numberMember(options, "maxDistance", -1);
+        double minDistance = numberMember(options, "minDistance", -1);
+        List<String> tags = strings(options, "tags");
+        List<String> excludeTags = strings(options, "excludeTags");
+        List<String> types = strings(options, "excludeTypes");
+        List<String> families = strings(options, "families");
+        List<String> excludeFamilies = strings(options, "excludeFamilies");
+        int closest = (int) numberMember(options, "closest", -1);
+        int farthest = (int) numberMember(options, "farthest", -1);
 
+        List<Entity> matched = new ArrayList<>();
         for (Entity entity : source) {
             if (type != null && !type.equals(entity.getIdentifier())) {
+                continue;
+            }
+            if (!types.isEmpty() && types.contains(entity.getIdentifier())) {
                 continue;
             }
             if (name != null && !name.equals(entity.getNameTag())) {
@@ -192,21 +185,84 @@ public final class JsDimension extends JsObject {
             if (origin != null && maxDistance > 0 && entity.distance(origin) > maxDistance) {
                 continue;
             }
-            if (tagsValue != null && tagsValue.hasArrayElements()) {
-                boolean all = true;
-                for (long i = 0; i < tagsValue.getArraySize(); i++) {
-                    if (!entity.containTag(tagsValue.getArrayElement(i).asString())) {
-                        all = false;
-                        break;
-                    }
-                }
-                if (!all) {
-                    continue;
-                }
+            if (origin != null && minDistance > 0 && entity.distance(origin) < minDistance) {
+                continue;
+            }
+            if (!hasAllTags(entity, tags) || hasAnyTag(entity, excludeTags)) {
+                continue;
+            }
+            if (!families.isEmpty() && !hasAnyFamily(entity, families)) {
+                continue;
+            }
+            if (!excludeFamilies.isEmpty() && hasAnyFamily(entity, excludeFamilies)) {
+                continue;
             }
             matched.add(entity);
         }
+        if ((closest > 0 || farthest > 0) && origin != null) {
+            matched.sort(java.util.Comparator.comparingDouble(entity -> entity.distance(origin)));
+            if (farthest > 0) {
+                java.util.Collections.reverse(matched);
+                return matched.subList(0, Math.min(farthest, matched.size()));
+            }
+            return matched.subList(0, Math.min(closest, matched.size()));
+        }
         return matched;
+    }
+
+    private static boolean hasAllTags(Entity entity, List<String> tags) {
+        for (String tag : tags) {
+            if (!entity.containTag(tag)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean hasAnyTag(Entity entity, List<String> tags) {
+        for (String tag : tags) {
+            if (entity.containTag(tag)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean hasAnyFamily(Entity entity, List<String> families) {
+        java.util.Set<String> own = entity.typeFamily();
+        for (String family : families) {
+            if ("player".equals(family) && entity instanceof Player) {
+                return true;
+            }
+            if (own != null && own.contains(family)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static String member(Value options, String key) {
+        Value value = options.getMember(key);
+        return value == null || value.isNull() ? null : value.asString();
+    }
+
+    private static double numberMember(Value options, String key, double fallback) {
+        Value value = options.getMember(key);
+        return value != null && value.isNumber() ? value.asDouble() : fallback;
+    }
+
+    private static List<String> strings(Value options, String key) {
+        Value value = options.getMember(key);
+        List<String> values = new ArrayList<>();
+        if (value != null && value.hasArrayElements()) {
+            for (long i = 0; i < value.getArraySize(); i++) {
+                Value element = value.getArrayElement(i);
+                if (element != null && !element.isNull()) {
+                    values.add(element.asString());
+                }
+            }
+        }
+        return values;
     }
 
     public static String dimensionId(Level level) {

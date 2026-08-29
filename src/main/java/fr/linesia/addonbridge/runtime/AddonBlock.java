@@ -1,8 +1,8 @@
 package fr.linesia.addonbridge.runtime;
 
 import fr.linesia.addonbridge.loot.LootContext;
-import fr.linesia.addonbridge.script.ScriptRuntime;
 import fr.linesia.addonbridge.loot.LootRegistry;
+import fr.linesia.addonbridge.script.ScriptRuntime;
 import fr.linesia.addonbridge.spec.BlockSpec;
 import org.powernukkitx.Player;
 import org.powernukkitx.block.Block;
@@ -11,6 +11,7 @@ import org.powernukkitx.block.customblock.CustomBlock;
 import org.powernukkitx.block.customblock.CustomBlockDefinition;
 import org.powernukkitx.block.property.CommonBlockProperties;
 import org.powernukkitx.block.property.enums.MinecraftCardinalDirection;
+import org.powernukkitx.entity.Entity;
 import org.powernukkitx.item.Item;
 import org.powernukkitx.math.BlockFace;
 import org.jetbrains.annotations.NotNull;
@@ -62,9 +63,31 @@ public abstract class AddonBlock extends Block implements CustomBlock {
         }
         boolean handled = false;
         for (String component : spec.customComponents()) {
-            handled |= runtime.components().onPlayerInteract(component, this, player);
+            handled |= runtime.components().onPlayerInteract(component, this, player, blockFace);
         }
         return handled || super.onActivate(item, player, blockFace, fx, fy, fz);
+    }
+
+    @Override
+    public void onEntityCollide(Entity entity) {
+        super.onEntityCollide(entity);
+        dispatch(component -> ScriptRuntime.active().components().onStepOn(component, this, entity));
+    }
+
+    @Override
+    public void onEntityFallOn(Entity entity, float fallDistance) {
+        super.onEntityFallOn(entity, fallDistance);
+        dispatch(component -> ScriptRuntime.active().components().onEntityFallOn(component, this, entity));
+    }
+
+    private void dispatch(java.util.function.Predicate<String> hook) {
+        BlockSpec spec = spec();
+        if (spec == null || ScriptRuntime.active() == null) {
+            return;
+        }
+        for (String component : spec.customComponents()) {
+            hook.test(component);
+        }
     }
 
     @Override
@@ -97,8 +120,9 @@ public abstract class AddonBlock extends Block implements CustomBlock {
         if (placed) {
             ScriptRuntime runtime = ScriptRuntime.active();
             if (runtime != null && spec != null) {
+                Block placedBlock = getLevel() == null ? this : getLevel().getBlock(this);
                 for (String component : spec.customComponents()) {
-                    runtime.components().onPlace(component, this, player);
+                    runtime.components().onPlace(component, placedBlock, player);
                 }
             }
         }

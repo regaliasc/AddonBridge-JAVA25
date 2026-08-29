@@ -22,6 +22,8 @@ public final class AddonRegistry {
     private static final Map<String, EntitySpec> ENTITIES = new ConcurrentHashMap<>();
     private static final Map<String, CustomItemDefinition> ITEM_DEFINITIONS = new ConcurrentHashMap<>();
     private static final Map<String, CustomBlockDefinition> BLOCK_DEFINITIONS = new ConcurrentHashMap<>();
+    private static final Map<String, Object> DIGGERS = new ConcurrentHashMap<>();
+    private static final Object NO_DIGGER = new Object();
 
     private AddonRegistry() {
     }
@@ -56,6 +58,15 @@ public final class AddonRegistry {
 
     public static ItemSpec item(String identifier) {
         return ITEMS.get(identifier);
+    }
+
+    public static DiggerRules digger(String identifier) {
+        Object cached = DIGGERS.computeIfAbsent(identifier, id -> {
+            ItemSpec spec = ITEMS.get(id);
+            DiggerRules rules = spec == null ? null : DiggerRules.parse(spec.digger());
+            return rules == null ? NO_DIGGER : rules;
+        });
+        return cached == NO_DIGGER ? null : (DiggerRules) cached;
     }
 
     public static Collection<ItemSpec> items() {
@@ -121,5 +132,6 @@ public final class AddonRegistry {
         ENTITIES.clear();
         ITEM_DEFINITIONS.clear();
         BLOCK_DEFINITIONS.clear();
+        DIGGERS.clear();
     }
 }

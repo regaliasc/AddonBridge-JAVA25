@@ -116,7 +116,17 @@ public class JsEntity extends JsObject {
         call("getComponent", arguments -> JsComponents.entity(entity, Js.string(Js.arg(arguments, 0), "")));
         call("hasComponent", arguments ->
                 JsComponents.entity(entity, Js.string(Js.arg(arguments, 0), "")) != null);
-        call("getComponents", arguments -> JsArray.empty());
+        call("getComponents", arguments -> {
+            List<Object> found = new ArrayList<>();
+            for (String id : JsComponents.entityComponentIds(entity)) {
+                Object component = JsComponents.entity(entity, id);
+                if (component != null) {
+                    found.add(component);
+                }
+            }
+            return JsArray.of(found);
+        });
+        call("getComponentIds", arguments -> JsArray.of(JsComponents.entityComponentIds(entity)));
 
         action("applyDamage", arguments -> {
             double amount = Js.number(Js.arg(arguments, 0), 0);
@@ -244,6 +254,19 @@ public class JsEntity extends JsObject {
 
     public Entity entity() {
         return entity;
+    }
+
+    public static Entity unwrap(Value value) {
+        if (!Js.present(value)) {
+            return null;
+        }
+        try {
+            Object host = value.isHostObject() ? value.asHostObject()
+                    : value.isProxyObject() ? value.asProxyObject() : null;
+            return host instanceof JsEntity wrapped ? wrapped.entity() : null;
+        } catch (RuntimeException e) {
+            return null;
+        }
     }
 
     public static JsEntity of(Entity entity) {

@@ -224,6 +224,51 @@ public final class ScriptEvents implements Listener {
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onProjectileHit(org.powernukkitx.event.entity.ProjectileHitEvent event) {
+        org.powernukkitx.level.MovingObjectPosition hit = event.getMovingObjectPosition();
+        org.powernukkitx.entity.Entity projectile = event.getEntity();
+        if (hit != null && hit.typeOfHit == 1 && hit.entityHit != null) {
+            after("projectileHitEntity", new JsObject() {
+                {
+                    read("projectile", () -> JsEntity.of(projectile));
+                    read("source", () -> projectile instanceof org.powernukkitx.entity.projectile.EntityProjectile shot
+                            ? JsEntity.of(shot.shootingEntity) : null);
+                    read("dimension", () -> new JsDimension(projectile.getLevel()));
+                    read("location", () -> fr.linesia.addonbridge.script.Js.location(projectile.getPosition()));
+                    read("hitVector", () -> fr.linesia.addonbridge.script.Js.location(projectile.getMotion()));
+                    call("getEntityHit", arguments -> new JsObject() {
+                        {
+                            read("entity", () -> JsEntity.of(hit.entityHit));
+                        }
+                    });
+                }
+            });
+            return;
+        }
+        if (hit != null && projectile.getLevel() != null) {
+            after("projectileHitBlock", new JsObject() {
+                {
+                    read("projectile", () -> JsEntity.of(projectile));
+                    read("source", () -> projectile instanceof org.powernukkitx.entity.projectile.EntityProjectile shot
+                            ? JsEntity.of(shot.shootingEntity) : null);
+                    read("dimension", () -> new JsDimension(projectile.getLevel()));
+                    read("location", () -> fr.linesia.addonbridge.script.Js.location(projectile.getPosition()));
+                    read("hitVector", () -> fr.linesia.addonbridge.script.Js.location(projectile.getMotion()));
+                    call("getBlockHit", arguments -> new JsObject() {
+                        {
+                            read("block", () -> new JsBlock(projectile.getLevel().getBlock(
+                                    new org.powernukkitx.math.Vector3(
+                                            hit.blockX, hit.blockY, hit.blockZ))));
+                            read("face", () -> hit.getFaceHit() == null
+                                    ? "Up" : hit.getFaceHit().name());
+                        }
+                    });
+                }
+            });
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onSpawn(org.powernukkitx.event.entity.EntitySpawnEvent event) {
         entitySpawn(event.getEntity());
     }
@@ -324,6 +369,7 @@ public final class ScriptEvents implements Listener {
     }
 
     public abstract static class Cancellable extends JsObject {
+
         private boolean cancelled;
 
         protected Cancellable() {
