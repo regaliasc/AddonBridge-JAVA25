@@ -232,11 +232,17 @@ public final class AddonsCommand {
         }
         if (counts.isEmpty()) {
             sender.sendMessage(TextFormat.GRAY + "No matching entity is loaded right now.");
-            return true;
+        } else {
+            sender.sendMessage(TextFormat.AQUA + "Loaded entities:");
+            counts.forEach((id, count) -> sender.sendMessage(
+                    TextFormat.GRAY + "  " + id + " x" + count));
         }
-        sender.sendMessage(TextFormat.AQUA + "Loaded entities:");
-        counts.forEach((id, count) -> sender.sendMessage(
-                TextFormat.GRAY + "  " + id + " x" + count));
+        Map<String, Integer> counters = fr.linesia.addonbridge.runtime.Diagnostics.counters();
+        if (!counters.isEmpty()) {
+            sender.sendMessage(TextFormat.AQUA + "Interaction counters:");
+            new java.util.TreeMap<>(counters).forEach((key, count) -> sender.sendMessage(
+                    TextFormat.GRAY + "  " + key + " x" + count));
+        }
         Map<String, Integer> mounts = fr.linesia.addonbridge.runtime.AddonEntity.mounts();
         if (mounts.isEmpty()) {
             sender.sendMessage(TextFormat.YELLOW + "No rider has been seated since startup.");

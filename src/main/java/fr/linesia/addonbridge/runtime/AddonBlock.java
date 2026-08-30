@@ -62,8 +62,10 @@ public abstract class AddonBlock extends Block implements CustomBlock {
         BlockSpec spec = spec();
         ScriptRuntime runtime = ScriptRuntime.active();
         if (spec == null || runtime == null || player == null) {
+            Diagnostics.count("block.activate-skipped " + getId());
             return super.onActivate(item, player, blockFace, fx, fy, fz);
         }
+        Diagnostics.count("block.activate " + getId());
         boolean handled = false;
         for (String component : spec.customComponents()) {
             handled |= runtime.components().onPlayerInteract(component, this, player, blockFace);
@@ -75,22 +77,50 @@ public abstract class AddonBlock extends Block implements CustomBlock {
     }
 
     private boolean seatPlayer(Player player) {
-        if (getLevel() == null || player.isSneaking() || player.riding != null) {
+        Diagnostics.count("seat.scan " + getId());
+        if (getLevel() == null) {
+            Diagnostics.count("seat.refused no-level");
             return false;
         }
-        AxisAlignedBB box = new SimpleAxisAlignedBB(x, y, z, x + 1, y + 1.4, z + 1);
-        for (Entity candidate : getLevel().getCollidingEntities(box)) {
-            if (candidate == player || !candidate.isRideable()) {
+        if (player.isSneaking()) {
+            Diagnostics.count("seat.refused sneaking");
+            return false;
+        }
+        if (player.riding != null) {
+            Diagnostics.count("seat.refused already-riding");
+            return false;
+        }
+        AxisAlignedBB box = new SimpleAxisAlignedBB(x - 0.5, y - 0.5, z - 0.5, x + 1.5, y + 2, z + 1.5);
+        Entity[] nearby = getLevel().getCollidingEntities(box);
+        Diagnostics.count("seat.nearby " + nearby.length);
+        for (Entity candidate : nearby) {
+            if (candidate == player) {
+                continue;
+            }
+            Diagnostics.count("seat.candidate " + candidate.getIdentifier());
+            if (!candidate.isRideable()) {
+                Diagnostics.count("seat.refused not-rideable " + candidate.getIdentifier());
                 continue;
             }
             RideableComponent rideable = candidate.getComponentRideable();
-            if (rideable != null
-                    && candidate.getPassengers().size() < Math.max(1, rideable.seatCount())
-                    && candidate.isAllowedRider(player)
-                    && candidate.mountEntity(player, true)) {
+            if (rideable == null) {
+                Diagnostics.count("seat.refused no-component");
+                continue;
+            }
+            if (candidate.getPassengers().size() >= Math.max(1, rideable.seatCount())) {
+                Diagnostics.count("seat.refused full");
+                continue;
+            }
+            if (!candidate.isAllowedRider(player)) {
+                Diagnostics.count("seat.refused rider-not-allowed");
+                continue;
+            }
+            if (candidate.mountEntity(player, true)) {
                 AddonEntity.countMount(candidate.getIdentifier());
+                Diagnostics.count("seat.mounted " + candidate.getIdentifier());
                 return true;
             }
+            Diagnostics.count("seat.refused mount-returned-false");
         }
         return false;
     }
