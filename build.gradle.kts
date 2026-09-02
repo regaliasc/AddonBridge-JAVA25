@@ -4,7 +4,7 @@ plugins {
 }
 
 group = "fr.linesia"
-version = "1.0.0"
+version = "1.1.0"
 description = "Runs Minecraft Bedrock addons on PowerNukkitX: blocks, items, entities, loot, spawn rules, AI and @minecraft/server scripts"
 
 java {
