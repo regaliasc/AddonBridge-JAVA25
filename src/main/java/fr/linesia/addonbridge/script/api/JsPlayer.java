@@ -44,19 +44,9 @@ public final class JsPlayer extends JsEntity {
             JsSound.playTo(player, JsSound.location(options, player.getPosition()),
                     Js.string(Js.arg(arguments, 0), null), options);
         });
-        action("playMusic", arguments -> {
-            String track = Js.string(Js.arg(arguments, 0), null);
-            if (track != null) {
-                player.getLevel().playMusic(track);
-            }
-        });
-        action("stopMusic", arguments -> player.getLevel().stopMusic());
-        action("queueMusic", arguments -> {
-            String track = Js.string(Js.arg(arguments, 0), null);
-            if (track != null) {
-                player.getLevel().playMusic(track);
-            }
-        });
+        action("playMusic", arguments -> {});
+        action("stopMusic", arguments -> {});
+        action("queueMusic", arguments -> {});
         action("addExperience", arguments -> player.addExperience(Js.integer(Js.arg(arguments, 0), 0)));
         action("addLevels", arguments -> player.setExperience(player.getExperience(),
                 player.getExperienceLevel() + Js.integer(Js.arg(arguments, 0), 0)));

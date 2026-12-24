@@ -89,9 +89,8 @@ public final class JsDimension extends JsObject {
             if (item == null || position == null) {
                 return null;
             }
-            org.powernukkitx.entity.item.EntityItem[] dropped =
-                    level.dropItemAndGetEntities(position, item);
-            return dropped == null || dropped.length == 0 ? null : JsEntity.of(dropped[0]);
+            level.dropItem(position, item);
+            return null;
         });
 
         call("getEntities", arguments -> JsArray.of(
