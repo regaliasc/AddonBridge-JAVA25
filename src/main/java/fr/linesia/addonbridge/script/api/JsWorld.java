@@ -79,17 +79,8 @@ public final class JsWorld extends JsObject {
                 JsSound.playTo(player, player.getPosition(), id, options);
             }
         });
-        action("playMusic", arguments -> {
-            String track = Js.string(Js.arg(arguments, 0), null);
-            Level level = Server.getInstance().getDefaultLevel();
-            if (track != null && level != null) {
-                level.playMusic(track);
-            }
-        });
-        action("stopMusic", arguments -> {
-            Level level = Server.getInstance().getDefaultLevel();
-            if (level != null) {
-                level.stopMusic();
+        action("playMusic", arguments -> {});
+        action("stopMusic", arguments -> {});
             }
         });
 
