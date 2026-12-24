@@ -81,8 +81,6 @@ public final class JsWorld extends JsObject {
         });
         action("playMusic", arguments -> {});
         action("stopMusic", arguments -> {});
-            }
-        });
 
         call("getDynamicProperty", arguments ->
                 ScriptRuntime.dynamicProperty("world", Js.string(Js.arg(arguments, 0), "")));
