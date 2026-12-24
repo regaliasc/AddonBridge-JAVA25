@@ -18,8 +18,6 @@ repositories {
     maven("https://repo.powernukkitx.org/releases")
     maven("https://repo.opencollab.dev/maven-releases/")
     maven("https://repo.opencollab.dev/maven-snapshots/")
-    maven("https://repo.powernukkitx.cn/releases")
-    maven("https://repo.powernukkitx.cn/snapshots")
     maven("https://jitpack.io")
 }
 
@@ -37,7 +35,7 @@ dependencies {
             }
         }
     } else {
-            compileOnly("org.powernukkitx:server:3.0.1")
+                compileOnly("org.powernukkitx:server:3.0.0-SNAPSHOT")
     }
 
     implementation("org.graalvm.polyglot:polyglot:25.6.5.1")
