@@ -1,6 +1,6 @@
 plugins {
     java
-    id("com.gradleup.shadow") version "8.3.7"
+    id("com.gradleup.shadow") version "9.6.1"
 }
 
 group = "fr.linesia"
@@ -9,7 +9,7 @@ description = "Runs Minecraft Bedrock addons on PowerNukkitX: blocks, items, ent
 
 java {
     toolchain {
-        languageVersion.set(JavaLanguageVersion.of(21))
+        languageVersion.set(JavaLanguageVersion.of(25))
     }
 }
 
@@ -39,13 +39,13 @@ dependencies {
         compileOnly("org.powernukkitx:powernukkitx:3.0.1")
     }
 
-    implementation("org.graalvm.polyglot:polyglot:24.1.1")
-    implementation("org.graalvm.polyglot:js-community:24.1.1")
+    implementation("org.graalvm.polyglot:polyglot:25.6.5.1")
+    implementation("org.graalvm.polyglot:js:25.6.5.1")
 }
 
 tasks.withType<JavaCompile> {
     options.encoding = "UTF-8"
-    options.release.set(21)
+    options.release.set(25)
 }
 
 tasks.processResources {
