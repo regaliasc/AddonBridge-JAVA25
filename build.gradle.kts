@@ -37,7 +37,8 @@ dependencies {
     } else {
                 compileOnly("org.powernukkitx:server:3.0.0-SNAPSHOT")
     }
-
+    compileOnly("org.ow2.asm:asm:9.8")
+    compileOnly("org.powernukkitx.protocol:bedrock-connection:3.0.0.Beta8-SNAPSHOT")
     implementation("org.graalvm.polyglot:polyglot:25.6.5.1")
     implementation("org.graalvm.polyglot:js:25.6.5.1")
 }
